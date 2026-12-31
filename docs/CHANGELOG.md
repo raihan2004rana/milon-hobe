@@ -2,6 +2,17 @@
 
 All notable changes to Milon Hobe are recorded in this file.
 
+## [0.4.0-step6] — Phase 04 Step 6: Two-Phase Redis Queue & Reconciliation (2026-12-31)
+
+### Added
+
+- Internal `MatchingQueueModule` (no HTTP endpoints yet) wiring existing `RedisService`, `PrismaService`, `BlocksService`, and matching services.
+- Versioned Redis queue constants & UUID-validated key builders (`matching-queue.constants.ts`) and 5 documented atomic Lua scripts (`matching-lua.scripts.ts`).
+- `MatchingQueueService` implementing two-phase enqueue (PG commit before Redis ticket), idempotent duplicate reuse, heartbeat TTL (`120s`) with throttled PG `lastHeartbeatAt` (`20s`), atomic pair reservation (`10s` lease), deadlock-safe PostgreSQL survivor-merge with bounded retry, post-commit idempotent finalization, and PG-verified rollback recovery.
+- `MatchingReconciliationService` running every `15s` under an in-process reentrancy guard and owner-only distributed Redis lock (`RELEASE_LOCK_IF_OWNER_LUA`) to expire timed-out `WAITING` sessions, rehydrate missing tickets after Redis loss, reconcile expired `CLAIMING` leases, and remove stale queue entries in batches of `100`.
+- Extended `RedisClientLike` typing in `RedisService` (zero new dependencies, single Redis connection) and added optional `allowedActiveSessionId` support on `MatchingEligibilityService` for atomic in-flight merge validation.
+- Unit tests (`matching-queue.service.spec.ts`, `matching-reconciliation.service.spec.ts`) and real Redis 7 + PostgreSQL 17 integration suite (`matching-queue.integration.e2e-spec.ts`).
+
 ## [0.3.0] — Phase 03: User Profile & Preferences Foundation (2026-12-31)
 
 ### Added

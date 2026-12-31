@@ -21,6 +21,25 @@ export interface RedisClientLike {
   quit(): Promise<string>;
   disconnect(reconnect?: boolean): void;
   on(event: string, listener: (...args: unknown[]) => void): this;
+  get(key: string): Promise<string | null>;
+  set(...args: Array<string | number>): Promise<string | null>;
+  del(...keys: string[]): Promise<number>;
+  hset(key: string, ...args: Array<string | number>): Promise<number>;
+  hgetall(key: string): Promise<Record<string, string>>;
+  expire(key: string, seconds: number): Promise<number>;
+  zadd(key: string, score: number | string, member: string): Promise<number>;
+  zrem(key: string, ...members: string[]): Promise<number>;
+  zrange(key: string, start: number, stop: number): Promise<string[]>;
+  zrangebyscore(
+    key: string,
+    min: number | string,
+    max: number | string,
+    limitKeyword?: 'LIMIT',
+    offset?: number,
+    count?: number,
+  ): Promise<string[]>;
+  zscore(key: string, member: string): Promise<string | null>;
+  eval(script: string, numKeys: number, ...args: Array<string | number>): Promise<unknown>;
 }
 
 export const REDIS_CLIENT_FACTORY = Symbol('REDIS_CLIENT_FACTORY');

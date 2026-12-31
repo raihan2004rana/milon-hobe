@@ -46,3 +46,16 @@ Minimal light-theme-only forms using `credentials: 'include'` and double-submit 
 ## 4. Planned for Later Phases
 
 - Global random matching, personality questionnaire & compatibility scoring, Socket.IO real-time chat + Redis adapter, exclusive connections, contextual AI moderation, identity verification, consent-based meetings, admin analytics, WebRTC.
+
+## 5. Phase 04 Step 6 — Two-Phase Redis Queue & Reconciliation (Verified)
+
+Implemented inside internal `MatchingQueueModule` (no HTTP endpoints yet — APIs belong to Step 7):
+
+- **Namespace:** Versioned `mh:v1:match:*` keys using UUID-validated key builders (`MatchingRedisKeys`).
+- **Source of truth split:**
+  - **PostgreSQL 17** owns durable `WAITING` sessions, `UserActiveMatchingSlot` locks, survivor-merge (`MATCH_FOUND` with canonical `userAId < userBId`), and singleton `MATCH_CREATED` events.
+  - **Redis 7** stores minimal non-PII operational tickets (`sessionId`, `userId`, `enqueuedAt`, `ticketVersion`, `status`, `claimId`, `claimExpiresAt` — **no email, DOB, gender identity, sexual orientation, or bio**).
+- **Timings (centralized in `MATCH_QUEUE_CONFIG`):** ticket TTL `120s`, claim lease `10s`, reservation terminal TTL `300s`, max queue wait `600s`, accept timeout `30s`, DB heartbeat throttle `20s`, reconciliation interval `15s`, sweeper lock TTL `15s`, batch size `100`.
+- **Atomic Lua scripts (`matching-lua.scripts.ts`):** `RESERVE_PAIR_LUA`, `FINALIZE_RESERVATION_LUA`, `RESTORE_RESERVATION_LUA`, `REMOVE_TICKET_IF_WAITING_LUA`, `RELEASE_LOCK_IF_OWNER_LUA`.
+- **Failure recovery:** Failed Redis enqueue after PG commit preserves the durable `WAITING` row and returns `503` so the reconciliation sweeper rehydrates it once Redis recovers. Failed PG survivor-merge restores only tickets PG confirms remain `WAITING`. Finalized (`COMPLETED`) reservations cannot be restored by expired leases.
+- **Known limitation:** `MatchingQueueModule` exposes internal injectable services only; public REST routes (`/matching/queue`, `/matching/status`, accept/skip/disconnect) and `/discover` UI remain planned for Steps 7–8.

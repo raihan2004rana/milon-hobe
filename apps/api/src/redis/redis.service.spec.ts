@@ -8,6 +8,22 @@ class MockRedisClient extends EventEmitter implements RedisClientLike {
   ping = jest.fn<Promise<string>, []>().mockResolvedValue('PONG');
   quit = jest.fn<Promise<string>, []>().mockResolvedValue('OK');
   disconnect = jest.fn<void, [boolean?]>();
+  get = jest.fn<Promise<string | null>, [string]>().mockResolvedValue(null);
+  set = jest.fn<Promise<string | null>, Array<string | number>>().mockResolvedValue('OK');
+  del = jest.fn<Promise<number>, string[]>().mockResolvedValue(0);
+  hset = jest.fn<Promise<number>, [string, ...Array<string | number>]>().mockResolvedValue(0);
+  hgetall = jest.fn<Promise<Record<string, string>>, [string]>().mockResolvedValue({});
+  expire = jest.fn<Promise<number>, [string, number]>().mockResolvedValue(1);
+  zadd = jest.fn<Promise<number>, [string, number | string, string]>().mockResolvedValue(1);
+  zrem = jest.fn<Promise<number>, [string, ...string[]]>().mockResolvedValue(0);
+  zrange = jest.fn<Promise<string[]>, [string, number, number]>().mockResolvedValue([]);
+  zrangebyscore = jest
+    .fn<Promise<string[]>, [string, number | string, number | string, 'LIMIT'?, number?, number?]>()
+    .mockResolvedValue([]);
+  zscore = jest.fn<Promise<string | null>, [string, string]>().mockResolvedValue(null);
+  eval = jest
+    .fn<Promise<unknown>, [string, number, ...Array<string | number>]>()
+    .mockResolvedValue(0);
 }
 
 function makeConfig(values: Record<string, string | undefined>): ConfigService {

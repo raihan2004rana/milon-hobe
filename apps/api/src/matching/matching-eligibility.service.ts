@@ -75,6 +75,7 @@ export class MatchingEligibilityService {
   async evaluateUserEligibility(
     userId: string,
     referenceDate: Date = new Date(),
+    options?: { allowedActiveSessionId?: string },
   ): Promise<IndividualEligibilityResult> {
     if (!UUID_REGEX.test(userId)) {
       return { eligible: false, reason: 'INVALID_USER_ID' };
@@ -165,7 +166,10 @@ export class MatchingEligibilityService {
       return { eligible: false, reason: 'RANDOM_MATCHING_DISABLED' };
     }
 
-    if (user.activeMatchSlot !== null) {
+    if (
+      user.activeMatchSlot !== null &&
+      user.activeMatchSlot.sessionId !== options?.allowedActiveSessionId
+    ) {
       return { eligible: false, reason: 'ACTIVE_MATCH_SLOT_EXISTS' };
     }
 
@@ -222,14 +226,19 @@ export class MatchingEligibilityService {
     userAId: string,
     userBId: string,
     referenceDate: Date = new Date(),
+    options?: { allowedSessionAId?: string; allowedSessionBId?: string },
   ): Promise<PairEligibilityResult> {
     if (userAId === userBId) {
       return { eligible: false, reason: 'SAME_USER' };
     }
 
     const [eligA, eligB, blocked] = await Promise.all([
-      this.evaluateUserEligibility(userAId, referenceDate),
-      this.evaluateUserEligibility(userBId, referenceDate),
+      this.evaluateUserEligibility(userAId, referenceDate, {
+        allowedActiveSessionId: options?.allowedSessionAId,
+      }),
+      this.evaluateUserEligibility(userBId, referenceDate, {
+        allowedActiveSessionId: options?.allowedSessionBId,
+      }),
       this.blocksService.isBlockedBetween(userAId, userBId),
     ]);
 

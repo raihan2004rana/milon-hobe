@@ -63,7 +63,7 @@ export default function LoginPage() {
           <div className="mt-3 flex flex-wrap gap-3">
             <Link
               href="/onboarding"
-              className="rounded-lg bg-accent-violet px-3.5 py-1.5 text-xs font-medium text-white"
+              className="rounded-lg bg-accent-violet-dark px-3.5 py-1.5 text-xs font-medium text-white"
             >
               Continue onboarding
             </Link>
@@ -127,7 +127,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="mt-1 rounded-lg bg-accent-violet px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+            className="mt-1 rounded-lg bg-accent-violet-dark px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
           >
             {submitting ? 'Signing in...' : 'Sign in'}
           </button>

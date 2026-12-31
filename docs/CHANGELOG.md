@@ -2,6 +2,16 @@
 
 All notable changes to Milon Hobe are recorded in this file.
 
+## [0.4.0-step8] — Phase 04 Step 8: Discover Frontend UI & Integration (2026-12-31)
+
+### Added
+
+- Responsive light-theme-only `/discover` route (`apps/web/src/app/discover/page.tsx`) with Discover header, account menu (`POST /auth/logout`), mobile drawer navigation, and functional links only.
+- Modular Discover components under `apps/web/src/components/discover/`: `DiscoverHeader`, `MatchingStatusBadge`, `PeerProfileCard`, `MatchingHistorySection`, `MatchingWorkspace`, and pure validated helper module `matching-utils.ts`.
+- Live API integration with `GET /matching/status`, `POST /matching/accept`, `POST /matching/skip`, `POST /matching/disconnect`, and cursor-paginated `GET /matching/history` using existing cookie/CSRF `apiRequest` and strict shared Zod schemas.
+- Adaptive non-overlapping status polling with stale-response sequence guards and `visibilitychange` pausing, inline disconnect confirmation dialog, reduced-motion Framer Motion transitions, and honest notes for not-yet-exposed queue join/cancel endpoints.
+- Added `Discover` navigation link in `apps/web/src/app/settings/layout.tsx` and Vitest unit tests in `matching-utils.spec.ts`.
+
 ## [0.4.0-step7] — Phase 04 Step 7: Matching Session Lifecycle & API (2026-12-31)
 
 ### Added

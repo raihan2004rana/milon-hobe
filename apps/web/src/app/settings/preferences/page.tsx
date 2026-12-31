@@ -182,7 +182,7 @@ export default function PreferencesSettingsPage() {
                 onClick={() => toggleCategory(category)}
                 className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                   active
-                    ? 'border-accent-violet bg-accent-violet text-white'
+                    ? 'border-accent-violet-dark bg-accent-violet-dark text-white'
                     : 'border-border-subtle bg-bg-primary text-text-primary hover:bg-bg-secondary'
                 }`}
               >
@@ -213,7 +213,7 @@ export default function PreferencesSettingsPage() {
       <button
         type="submit"
         disabled={saving}
-        className="w-fit rounded-lg bg-accent-violet px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+        className="w-fit rounded-lg bg-accent-violet-dark px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
       >
         {saving ? 'Saving...' : 'Save preferences'}
       </button>

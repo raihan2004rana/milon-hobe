@@ -47,7 +47,7 @@ export default function FoundationPage() {
         <nav aria-label="Account actions" className="flex flex-wrap gap-3 pt-2">
           <Link
             href="/register"
-            className="rounded-lg bg-accent-violet px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-95"
+            className="rounded-lg bg-accent-violet-dark px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-95"
           >
             Create account
           </Link>

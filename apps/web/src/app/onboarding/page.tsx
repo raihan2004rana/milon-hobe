@@ -173,7 +173,7 @@ export default function OnboardingPage() {
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/settings/profile"
-                className="rounded-lg bg-accent-violet px-4 py-2 text-xs font-medium text-white"
+                className="rounded-lg bg-accent-violet-dark px-4 py-2 text-xs font-medium text-white"
               >
                 Open Settings
               </Link>
@@ -273,7 +273,7 @@ export default function OnboardingPage() {
                         }
                         className={`rounded-full border px-3 py-1.5 text-xs font-medium ${
                           active
-                            ? 'border-accent-violet bg-accent-violet text-white'
+                            ? 'border-accent-violet-dark bg-accent-violet-dark text-white'
                             : 'border-border-subtle bg-bg-primary text-text-primary'
                         }`}
                       >
@@ -319,7 +319,7 @@ export default function OnboardingPage() {
                 type="button"
                 disabled={saving}
                 onClick={saveStepAndAdvance}
-                className="rounded-lg bg-accent-violet px-5 py-2 text-xs font-medium text-white hover:opacity-95 disabled:opacity-60"
+                className="rounded-lg bg-accent-violet-dark px-5 py-2 text-xs font-medium text-white hover:opacity-95 disabled:opacity-60"
               >
                 {saving ? 'Saving...' : step === 4 ? 'Finish onboarding' : 'Save & continue'}
               </button>

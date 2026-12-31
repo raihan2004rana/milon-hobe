@@ -289,7 +289,7 @@ export default function ProfileSettingsPage() {
       <button
         type="submit"
         disabled={saving}
-        className="w-fit rounded-lg bg-accent-violet px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+        className="w-fit rounded-lg bg-accent-violet-dark px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
       >
         {saving ? 'Saving...' : 'Save profile'}
       </button>

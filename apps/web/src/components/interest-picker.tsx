@@ -58,7 +58,7 @@ export function InterestPicker({ catalog, selected, onChange }: InterestPickerPr
                   onClick={() => toggle(item.slug)}
                   className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                     isSelected
-                      ? 'border-accent-violet bg-accent-violet text-white'
+                      ? 'border-accent-violet-dark bg-accent-violet-dark text-white'
                       : 'border-border-subtle bg-bg-primary text-text-primary hover:bg-bg-secondary'
                   }`}
                 >

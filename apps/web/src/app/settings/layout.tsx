@@ -29,12 +29,20 @@ export default function SettingsLayout({ children }: SettingsLayoutProps) {
             Account Settings
           </h1>
         </div>
-        <Link
-          href="/onboarding"
-          className="rounded-lg border border-border-subtle bg-bg-secondary px-3 py-1.5 text-xs font-medium text-text-primary hover:bg-bg-primary"
-        >
-          Onboarding wizard
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/discover"
+            className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-1.5 text-xs font-medium text-text-primary hover:bg-bg-secondary"
+          >
+            Discover
+          </Link>
+          <Link
+            href="/onboarding"
+            className="rounded-lg border border-border-subtle bg-bg-secondary px-3 py-1.5 text-xs font-medium text-text-primary hover:bg-bg-primary"
+          >
+            Onboarding wizard
+          </Link>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[200px_1fr]">

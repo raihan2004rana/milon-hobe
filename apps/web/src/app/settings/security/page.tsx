@@ -194,7 +194,7 @@ export default function SecuritySettingsPage() {
         />
         <button
           type="submit"
-          className="w-fit rounded-lg bg-accent-violet px-4 py-2 text-xs font-medium text-white hover:opacity-95"
+          className="w-fit rounded-lg bg-accent-violet-dark px-4 py-2 text-xs font-medium text-white hover:opacity-95"
         >
           Update password
         </button>

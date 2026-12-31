@@ -1,0 +1,455 @@
+// Milon Hobe — Phase 02 Domain Schema (Database Architecture & Authentication Foundation)
+// Strictly NO identity document storage (passports, government IDs, selfies) in this phase.
+// Gender identity and sexual orientation are distinct, private-by-default attributes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  RESTRICTED
+  SUSPENDED
+  DELETED
+}
+
+enum UserRole {
+  USER
+  MODERATOR
+  TRUST_SAFETY_REVIEWER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum GenderIdentity {
+  WOMAN
+  MAN
+  NON_BINARY
+  SELF_DESCRIBE
+  PREFER_NOT_TO_SAY
+}
+
+enum SexualOrientation {
+  HETEROSEXUAL
+  GAY
+  LESBIAN
+  BISEXUAL
+  PANSEXUAL
+  ASEXUAL
+  QUEER
+  SELF_DESCRIBE
+  PREFER_NOT_TO_SAY
+}
+
+enum ConnectionCategory {
+  FRIENDSHIP
+  MEANINGFUL_CONVERSATION
+  DATING
+  CULTURAL_EXCHANGE
+  OPEN_TO_EXPLORE
+}
+
+enum ConsentType {
+  TERMS
+  PRIVACY_POLICY
+  AGE_18_ATTESTATION
+  MATCHING_DATA_USE
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum ProfileVisibility {
+  PUBLIC
+  SIGNED_IN_ONLY
+  HIDDEN
+}
+
+enum LanguageProficiency {
+  BASIC
+  CONVERSATIONAL
+  FLUENT
+  NATIVE
+}
+
+enum InterestCategory {
+  ARTS_CULTURE
+  MUSIC_FILM
+  BOOKS_LEARNING
+  FOOD_TRAVEL
+  SPORTS_OUTDOORS
+  TECH_GAMING
+  WELLNESS_LIFESTYLE
+  SOCIAL_CAUSES
+}
+
+enum MatchingSessionStatus {
+  WAITING
+  MATCH_FOUND
+  ACCEPTED
+  ACTIVE
+  SKIPPED
+  DISCONNECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum MatchingEndReason {
+  USER_CANCELLED
+  MERGED_INTO_MATCH
+  USER_SKIPPED
+  USER_DISCONNECTED
+  USER_BLOCKED
+  QUEUE_TIMEOUT
+  ACCEPT_TIMEOUT
+  ACCOUNT_UNAVAILABLE
+}
+
+enum MatchingEventType {
+  ENQUEUED
+  CANCELLED
+  MATCH_CREATED
+  ACCEPTED
+  SKIPPED
+  ACTIVATED
+  DISCONNECTED
+  EXPIRED
+}
+
+model User {
+  id                  String        @id @default(uuid()) @db.Uuid
+  email               String        @unique @db.VarChar(254)
+  emailVerifiedAt     DateTime?     @map("email_verified_at")
+  passwordHash        String        @map("password_hash")
+  accountStatus       AccountStatus @default(PENDING_VERIFICATION) @map("account_status")
+  passwordChangedAt   DateTime      @default(now()) @map("password_changed_at")
+  failedLoginAttempts Int           @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime?     @map("locked_until")
+  deletedAt           DateTime?     @map("deleted_at")
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
+
+  profile               UserProfile?
+  privateAttributes     UserPrivateAttributes?
+  connectionPreferences UserConnectionPreferences?
+  interests             UserInterest[]
+  languages             UserLanguage[]
+  roleAssignments       UserRoleAssignment[]       @relation("UserRoles")
+  grantedRoles          UserRoleAssignment[]       @relation("RoleGrantedBy")
+  consents              UserConsent[]
+  sessions              Session[]
+  authTokens            AuthToken[]
+  auditLogs             AuditLog[]
+  blocksInitiated       UserBlock[]                @relation("BlocksInitiated")
+  blocksReceived        UserBlock[]                @relation("BlocksReceived")
+  matchingSessionsA     MatchingSession[]          @relation("MatchingUserA")
+  matchingSessionsB     MatchingSession[]          @relation("MatchingUserB")
+  matchingEnded         MatchingSession[]          @relation("MatchingEndedBy")
+  activeMatchSlot       UserActiveMatchingSlot?
+  matchingHistoryA      MatchingHistory[]          @relation("MatchingHistoryUserA")
+  matchingHistoryB      MatchingHistory[]          @relation("MatchingHistoryUserB")
+  matchingEvents        MatchingEvent[]            @relation("MatchingEventActor")
+
+  @@index([accountStatus])
+  @@map("users")
+}
+
+// Public-safe projection ONLY. Never store DOB, email, credentials, or private orientation here.
+model UserProfile {
+  userId                String            @id @map("user_id") @db.Uuid
+  handle                String            @unique @db.VarChar(30)
+  displayName           String            @map("display_name") @db.VarChar(60)
+  countryCode           String            @map("country_code") @db.Char(2)
+  preferredLanguage     String            @map("preferred_language") @db.VarChar(16)
+  bio                   String?           @db.VarChar(300)
+  profileVisibility     ProfileVisibility @default(HIDDEN) @map("profile_visibility")
+  showCountry           Boolean           @default(true) @map("show_country")
+  showBio               Boolean           @default(true) @map("show_bio")
+  showInterests         Boolean           @default(true) @map("show_interests")
+  onboardingStep        Int               @default(0) @map("onboarding_step")
+  onboardingCompletedAt DateTime?         @map("onboarding_completed_at")
+  isDiscoverable        Boolean           @default(false) @map("is_discoverable")
+  createdAt             DateTime          @default(now()) @map("created_at")
+  updatedAt             DateTime          @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([countryCode, preferredLanguage])
+  @@index([profileVisibility, isDiscoverable])
+  @@map("user_profiles")
+}
+
+// Curated interest catalog (prevents free-text tag spam and abuse).
+model Interest {
+  id        String           @id @default(uuid()) @db.Uuid
+  slug      String           @unique @db.VarChar(50)
+  label     String           @db.VarChar(60)
+  category  InterestCategory
+  sortOrder Int              @default(0) @map("sort_order")
+  isActive  Boolean          @default(true) @map("is_active")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  users UserInterest[]
+
+  @@index([category, isActive, sortOrder])
+  @@map("interests")
+}
+
+model UserInterest {
+  userId     String   @map("user_id") @db.Uuid
+  interestId String   @map("interest_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interest Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+
+  @@id([userId, interestId])
+  @@index([interestId])
+  @@map("user_interests")
+}
+
+model UserLanguage {
+  userId       String              @map("user_id") @db.Uuid
+  languageCode String              @map("language_code") @db.VarChar(16)
+  proficiency  LanguageProficiency @default(CONVERSATIONAL)
+  isPrimary    Boolean             @default(false) @map("is_primary")
+  createdAt    DateTime            @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, languageCode])
+  @@map("user_languages")
+}
+
+// Isolated private connection preferences (reuses UserPrivateAttributes.preferredConnectionCategories).
+// allowRandomMatching is strictly opt-in and independent of UserProfile.profileVisibility / isDiscoverable.
+model UserConnectionPreferences {
+  userId                    String           @id @map("user_id") @db.Uuid
+  allowRandomMatching       Boolean          @default(false) @map("allow_random_matching")
+  globalDiscovery           Boolean          @default(true) @map("global_discovery")
+  preferredCountryCodes     String[]         @default([]) @map("preferred_country_codes")
+  preferredLanguageCodes    String[]         @default([]) @map("preferred_language_codes")
+  preferredMinAge           Int              @default(18) @map("preferred_min_age")
+  preferredMaxAge           Int?             @map("preferred_max_age")
+  preferredGenderIdentities GenderIdentity[] @default([]) @map("preferred_gender_identities")
+  updatedAt                 DateTime         @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_connection_preferences")
+}
+
+// Isolated private attributes. Never returned by public profile endpoints.
+model UserPrivateAttributes {
+  userId                        String               @id @map("user_id") @db.Uuid
+  dateOfBirth                   DateTime             @map("date_of_birth") @db.Date
+  isAdultVerified               Boolean              @default(false) @map("is_adult_verified")
+  genderIdentity                GenderIdentity?      @map("gender_identity")
+  genderSelfDescribe            String?              @map("gender_self_describe") @db.VarChar(60)
+  sexualOrientation             SexualOrientation?   @map("sexual_orientation")
+  orientationSelfDescribe       String?              @map("orientation_self_describe") @db.VarChar(60)
+  useGenderForMatching          Boolean              @default(false) @map("use_gender_for_matching")
+  useOrientationForMatching     Boolean              @default(false) @map("use_orientation_for_matching")
+  preferredConnectionCategories ConnectionCategory[] @default([]) @map("preferred_connection_categories")
+  updatedAt                     DateTime             @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_private_attributes")
+}
+
+model UserRoleAssignment {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  role        UserRole
+  grantedById String?   @map("granted_by_id") @db.Uuid
+  grantedAt   DateTime  @default(now()) @map("granted_at")
+  revokedAt   DateTime? @map("revoked_at")
+
+  user      User  @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy User? @relation("RoleGrantedBy", fields: [grantedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, revokedAt])
+  @@map("user_role_assignments")
+}
+
+// Append-only consent history.
+model UserConsent {
+  id            String      @id @default(uuid()) @db.Uuid
+  userId        String      @map("user_id") @db.Uuid
+  consentType   ConsentType @map("consent_type")
+  policyVersion String      @map("policy_version") @db.VarChar(32)
+  granted       Boolean
+  ipHash        String?     @map("ip_hash") @db.Char(64)
+  recordedAt    DateTime    @default(now()) @map("recorded_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consentType, recordedAt])
+  @@map("user_consents")
+}
+
+// Opaque server-side sessions. Raw cookie tokens are NEVER stored.
+model Session {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash") @db.Char(64)
+  csrfTokenHash String    @map("csrf_token_hash") @db.Char(64)
+  expiresAt     DateTime  @map("expires_at")
+  lastActiveAt  DateTime  @default(now()) @map("last_active_at")
+  revokedAt     DateTime? @map("revoked_at")
+  userAgent     String?   @map("user_agent") @db.VarChar(256)
+  ipHash        String?   @map("ip_hash") @db.Char(64)
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// Single-use SHA-256 hashed tokens for email verification and password reset.
+model AuthToken {
+  id         String        @id @default(uuid()) @db.Uuid
+  userId     String        @map("user_id") @db.Uuid
+  type       AuthTokenType
+  tokenHash  String        @unique @map("token_hash") @db.Char(64)
+  expiresAt  DateTime      @map("expires_at")
+  consumedAt DateTime?     @map("consumed_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, consumedAt])
+  @@index([expiresAt])
+  @@map("auth_tokens")
+}
+
+// Append-only non-PII security/audit trail.
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  action      String   @db.VarChar(80)
+  targetType  String   @map("target_type") @db.VarChar(60)
+  targetId    String?  @map("target_id") @db.VarChar(64)
+  metadata    Json?
+  ipHash      String?  @map("ip_hash") @db.Char(64)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+// Directional block relationship; matching checks bidirectionally (A->B or B->A).
+model UserBlock {
+  id            String   @id @default(uuid()) @db.Uuid
+  blockerUserId String   @map("blocker_user_id") @db.Uuid
+  blockedUserId String   @map("blocked_user_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  blocker User @relation("BlocksInitiated", fields: [blockerUserId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlocksReceived", fields: [blockedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerUserId, blockedUserId])
+  @@index([blockedUserId])
+  @@map("user_blocks")
+}
+
+// Durable source of truth for the random matching lifecycle and crash recovery.
+// When paired, userAId < userBId is enforced via PostgreSQL CHECK constraint.
+model MatchingSession {
+  id                  String                @id @default(uuid()) @db.Uuid
+  status              MatchingSessionStatus
+  userAId             String                @map("user_a_id") @db.Uuid
+  userBId             String?               @map("user_b_id") @db.Uuid
+  userAAcceptedAt     DateTime?             @map("user_a_accepted_at")
+  userBAcceptedAt     DateTime?             @map("user_b_accepted_at")
+  endedByUserId       String?               @map("ended_by_user_id") @db.Uuid
+  endReason           MatchingEndReason?    @map("end_reason")
+  mergedIntoSessionId String?               @map("merged_into_session_id") @db.Uuid
+  lastHeartbeatAt     DateTime              @default(now()) @map("last_heartbeat_at")
+  expiresAt           DateTime              @map("expires_at")
+  matchedAt           DateTime?             @map("matched_at")
+  activatedAt         DateTime?             @map("activated_at")
+  endedAt             DateTime?             @map("ended_at")
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+
+  userA              User                     @relation("MatchingUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB              User?                    @relation("MatchingUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  endedBy            User?                    @relation("MatchingEndedBy", fields: [endedByUserId], references: [id], onDelete: SetNull)
+  mergedIntoSession  MatchingSession?         @relation("MergedMatchingSessions", fields: [mergedIntoSessionId], references: [id], onDelete: SetNull)
+  mergedFromSessions MatchingSession[]        @relation("MergedMatchingSessions")
+  activeSlots        UserActiveMatchingSlot[]
+  history            MatchingHistory?
+  events             MatchingEvent[]
+
+  @@index([status, expiresAt])
+  @@index([status, lastHeartbeatAt])
+  @@index([userAId, status])
+  @@index([userBId, status])
+  @@index([mergedIntoSessionId])
+  @@map("matching_sessions")
+}
+
+// Primary-key slot lock guaranteeing at most ONE active matching session per user
+// across both user_a_id and user_b_id columns simultaneously.
+model UserActiveMatchingSlot {
+  userId     String   @id @map("user_id") @db.Uuid
+  sessionId  String   @map("session_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session MatchingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("user_active_matching_slots")
+}
+
+// Durable record of terminal paired sessions (SKIPPED, DISCONNECTED, EXPIRED).
+// Prevents duplicate history per session via UNIQUE(session_id).
+model MatchingHistory {
+  id            String                @id @default(uuid()) @db.Uuid
+  sessionId     String                @unique @map("session_id") @db.Uuid
+  userAId       String                @map("user_a_id") @db.Uuid
+  userBId       String                @map("user_b_id") @db.Uuid
+  outcome       MatchingSessionStatus
+  endedAt       DateTime              @map("ended_at")
+  cooldownUntil DateTime              @map("cooldown_until")
+
+  session MatchingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userA   User            @relation("MatchingHistoryUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB   User            @relation("MatchingHistoryUserB", fields: [userBId], references: [id], onDelete: Cascade)
+
+  @@index([userAId, userBId, cooldownUntil])
+  @@index([userAId, endedAt])
+  @@index([userBId, endedAt])
+  @@map("matching_history")
+}
+
+// Append-only lifecycle event log (no PII or private preference values).
+// Singleton events (MATCH_CREATED, ACTIVATED) are enforced uniquely per session in SQL.
+model MatchingEvent {
+  id          String            @id @default(uuid()) @db.Uuid
+  sessionId   String            @map("session_id") @db.Uuid
+  actorUserId String?           @map("actor_user_id") @db.Uuid
+  eventType   MatchingEventType @map("event_type")
+  createdAt   DateTime          @default(now()) @map("created_at")
+
+  session MatchingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  actor   User?           @relation("MatchingEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, createdAt])
+  @@map("matching_events")
+}

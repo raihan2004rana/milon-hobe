@@ -1,0 +1,32 @@
+{
+  "name": "milon-hobe",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Milon Hobe — Meet Beyond Boundaries. Global 18+ social discovery platform monorepo.",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev",
+    "dev:web": "pnpm --filter @milon-hobe/web run dev",
+    "dev:api": "pnpm --filter @milon-hobe/api run dev",
+    "build": "pnpm --filter @milon-hobe/shared run build && pnpm --filter @milon-hobe/api run build && pnpm --filter @milon-hobe/web run build",
+    "typecheck": "pnpm --filter @milon-hobe/shared run build && pnpm -r run typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r run test",
+    "test:e2e": "pnpm --filter @milon-hobe/api run test:e2e",
+    "infra:up": "docker compose -f infrastructure/docker/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infrastructure/docker/docker-compose.yml down",
+    "infra:validate": "docker compose -f infrastructure/docker/docker-compose.yml config"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.79.0"
+  }
+}

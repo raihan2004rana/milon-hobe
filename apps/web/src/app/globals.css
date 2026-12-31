@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light;
+  --mh-bg-primary: #ffffff;
+  --mh-bg-secondary: #f8f8fc;
+  --mh-accent-violet: #8064d8;
+  --mh-accent-violet-dark: #6547be;
+  --mh-accent-pink: #f3a9cb;
+  --mh-text-primary: #242333;
+  --mh-text-secondary: #626275;
+  --mh-text-muted: #777789;
+  --mh-border: #ececf2;
+}
+
+@theme inline {
+  --color-bg-primary: var(--mh-bg-primary);
+  --color-bg-secondary: var(--mh-bg-secondary);
+  --color-accent-violet: var(--mh-accent-violet);
+  --color-accent-pink: var(--mh-accent-pink);
+  --color-text-primary: var(--mh-text-primary);
+  --color-text-secondary: var(--mh-text-secondary);
+  --color-border-subtle: var(--mh-border);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-manrope), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--mh-bg-primary);
+  color: var(--mh-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--mh-accent-violet);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

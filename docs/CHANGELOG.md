@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to Milon Hobe are recorded in this file.
+
+## [0.3.0] — Phase 03: User Profile & Preferences Foundation (2026-12-31)
+
+### Added
+
+- Additive Prisma migration `20261231081457_phase_03_profile_preferences` applied to `milon_hobe_dev` and `milon_hobe_test`: visibility & onboarding columns on `user_profiles` (default `HIDDEN`), curated `interests` + `user_interests`, `user_languages` (single primary partial unique index), and private 1:1 `user_connection_preferences` (`preferred_min_age` default `18`, `preferred_max_age` default `null`).
+- Idempotent seed script (`apps/api/prisma/seed.mjs`) with 40 curated interests across 8 categories (no extra dependencies).
+- Shared Phase 03 constants & strict Zod schemas (`packages/shared/src/constants/profile.ts`, `schemas/profile.ts`) + unit tests.
+- NestJS `InterestsModule`, `PreferencesService`, visibility/language/preference/onboarding endpoints on `/users/me/*`, consent-gated matching flags (`MATCHING_DATA_USE`), handle availability check (`/profiles/check-handle`), and visibility-aware `/profiles/:handle`.
+- Responsive light-theme-only UI (minimal inline styling, zero new icon dependencies): `/onboarding`, `/settings/profile`, `/settings/preferences`, `/settings/privacy`, `/settings/security`, and `/u/[handle]`.
+- Real PostgreSQL integration test suite `apps/api/test/profile-preferences.integration.e2e-spec.ts` verifying catalog seed, handle checks, transactional interests/languages, consent gating, onboarding default `HIDDEN`, visibility matrix (`HIDDEN` / `SIGNED_IN_ONLY` / `PUBLIC` + field toggles), and PostgreSQL `CHECK`/partial-unique constraints.
+
+## [0.2.0] — Phase 02: Database Architecture & Authentication Foundation (2026-12-31)
+
+### Added
+
+- Installed minimal Phase 02 API dependencies: `@prisma/adapter-pg@7.10.1`, `pg`, `cookie-parser`, `@nestjs/throttler`, `@node-rs/argon2` (verified natively on Node.js `v26.14.0`), `@types/pg`, `@types/cookie-parser`.
+- Shared auth contracts and enums (`packages/shared/src/constants/auth.ts`, `schemas/auth.ts`) and strict UTC 18+ age eligibility helper with leap-year rules (`utils/age.ts`) plus unit tests.
+- Complete Phase 02 Prisma 7 PostgreSQL schema (`users`, `user_profiles`, `user_private_attributes`, `user_role_assignments`, `user_consents`, `sessions`, `auth_tokens`, `audit_logs`) with client generation and documented SQL `CHECK`/partial-unique constraints (`apps/api/prisma/migrations/README.md`).
+- Docker Compose defaults switched to `5433` / `6380` with `init-test-db.sql` for automatic `milon_hobe_test` provisioning without affecting existing local services.
+- NestJS modules: `DatabaseModule` (`@prisma/adapter-pg`), `AuditModule` (allowlisted non-PII metadata + salted IP hashing), `MailModule` (`DevConsoleMailSender`), `AuthModule` (Argon2id, opaque HttpOnly sessions, hashed single-use tokens, anti-enumeration, lockout, rotation, revocation), `UsersModule` (`/users/me/*`), `ProfilesModule` (strict public allowlist `/profiles/:handle`), and `/health/ready`.
+- Global deny-by-default security guards (`ThrottlerGuard`, `SessionAuthGuard`, `CsrfGuard`, `RolesGuard`) and `ZodValidationPipe`.
+- Minimal light-theme-only authentication UI pages (`/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`) and cookie/CSRF fetch client (`apps/web/src/lib/api-client.ts`).
+- Unit tests covering age eligibility, auth schemas, Argon2id hashing/policy, CSRF, RBAC, audit redaction, crypto utils, and cookie parsing, plus real PostgreSQL integration test suite (`apps/api/test/auth.integration.e2e-spec.ts`, gated on `DATABASE_TEST_URL`).
+
+- Initial Prisma migration `20261231080603_phase_02_auth_foundation` generated, reviewed, hardened with PostgreSQL `CHECK` constraints and partial unique index, and applied to both `milon_hobe_dev` and `milon_hobe_test` on Docker PostgreSQL 17 (`127.0.0.1:5433`).
+- Real PostgreSQL integration & E2E tests verified against `milon_hobe_test` (readiness probe, registration, anti-enumeration, underage/mass-assignment rejection, email verification & replay prevention, login cookie/CSRF, public profile privacy isolation, cross-user session IDOR protection, logout revocation, password reset & session revocation, account lockout after 5 failures, DB `CHECK` constraint and partial unique index enforcement).
+
+## [0.1.0] — Phase 01: Project Foundation (2026-12-31)
+
+### Added
+
+- `pnpm` workspace monorepo structure (`apps/web`, `apps/api`, `packages/shared`, `infrastructure/docker`, `docs`, `.github/workflows`).
+- Root TypeScript strict config (`tsconfig.base.json`), ESLint flat config (`eslint.config.mjs`), Prettier config, `.editorconfig`, `.gitattributes`, `.node-version`, `.gitignore`, and `.env.example`.
+- `packages/shared` with brand constants, light-theme color palette tokens, planned module list, and Zod schemas (`HealthResponseSchema`, `ApiErrorSchema`, `NodeEnvSchema`) with Vitest unit tests.
+- `apps/api` NestJS 11 foundation with `helmet`, explicit CORS allowlist, `1mb` JSON limit, global exception filter, Zod env validation, `GET /api/v1/health`, initial Prisma 7 schema and `prisma.config.ts`, Jest unit tests, and Supertest e2e health test.
+- `apps/web` Next.js App Router foundation shell enforcing the light theme palette (`#FFFFFF`, `#F8F8FC`, `#8064D8`, `#F3A9CB`, `#242333`, `#777789`, `#ECECF2`), `Inter` and `Manrope` typography, `MotionConfig reducedMotion="user"`, basic HTTP security headers, Zod public env validation, and Vitest unit test.
+- Local Docker Compose definition (`infrastructure/docker/docker-compose.yml`) for PostgreSQL 17 and Redis 7 bound to `127.0.0.1` with healthchecks and named volumes.
+- GitHub Actions CI workflow (`.github/workflows/ci.yml`) for lint, typecheck, unit tests, and build.
+- Initial project documentation (`README.md`, `PRD.md`, `ARCHITECTURE.md`, `SECURITY.md`, `API_DOCUMENTATION.md`, `DATABASE_DESIGN.md`, `DEVELOPMENT_GUIDE.md`, `CHANGELOG.md`).
+
+### Notes
+
+- No platform domain modules (auth, matching, chat, moderation, verification, etc.) are implemented yet.

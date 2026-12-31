@@ -13,6 +13,7 @@ import {
 } from '../src/matching/matching-queue.constants';
 import {
   FINALIZE_RESERVATION_LUA,
+  RESERVE_PAIR_LUA,
   RESTORE_RESERVATION_LUA,
 } from '../src/matching/matching-lua.scripts';
 import { MatchingQueueService } from '../src/matching/matching-queue.service';
@@ -89,6 +90,7 @@ describeWithInfra(
       handle: string,
       displayName: string,
       optIn = true,
+      withLogin = true,
     ) {
       const passwordHash = await app.get(PasswordService).hashPassword(pass);
       const userId = randomUUID();
@@ -150,6 +152,10 @@ describeWithInfra(
           },
         },
       });
+
+      if (!withLogin) {
+        return { userId, handle, cookie: '', csrf: '' };
+      }
 
       const loginRes = await request(app.getHttpServer())
         .post('/api/v1/auth/login')
@@ -424,6 +430,178 @@ describeWithInfra(
         await prisma.userActiveMatchingSlot.findUnique({ where: { userId: u1.userId } }),
       ).toBeNull();
       expect(await queue.getTicket(u1.userId)).toBeNull();
+    });
+
+    describe('Step 6 regression tests', () => {
+      it('returns explicit Lua error codes for missing/already-claimed tickets and idempotent finalize/restore', async () => {
+        const u1 = await seedEligibleUser(emails[0]!, 's6_rg1_h', 'Reg User 1', true, false);
+        const u2 = await seedEligibleUser(emails[1]!, 's6_rg2_h', 'Reg User 2', true, false);
+        const u3 = await seedEligibleUser(emails[2]!, 's6_rg3_h', 'Reg User 3', true, false);
+        await queue.enqueueUser(u1.userId);
+        await queue.enqueueUser(u2.userId);
+        await queue.enqueueUser(u3.userId);
+
+        const client = redis.getClient()!;
+        const missingUser = '00000000-0000-4000-8000-000000000888';
+
+        // MISSING_TICKET_A and MISSING_TICKET_B
+        const missA = (await client.eval(
+          RESERVE_PAIR_LUA,
+          5,
+          MatchingRedisKeys.queue(),
+          MatchingRedisKeys.claiming(),
+          MatchingRedisKeys.ticket(missingUser),
+          MatchingRedisKeys.ticket(u2.userId),
+          MatchingRedisKeys.reservation(randomUUID()),
+          missingUser,
+          u2.userId,
+          randomUUID(),
+          String(Date.now()),
+          String(Date.now() + 10_000),
+          '10',
+          '60',
+        )) as string[];
+        expect(missA).toEqual(['ERR', 'MISSING_TICKET_A']);
+
+        const missB = (await client.eval(
+          RESERVE_PAIR_LUA,
+          5,
+          MatchingRedisKeys.queue(),
+          MatchingRedisKeys.claiming(),
+          MatchingRedisKeys.ticket(u1.userId),
+          MatchingRedisKeys.ticket(missingUser),
+          MatchingRedisKeys.reservation(randomUUID()),
+          u1.userId,
+          missingUser,
+          randomUUID(),
+          String(Date.now()),
+          String(Date.now() + 10_000),
+          '10',
+          '60',
+        )) as string[];
+        expect(missB).toEqual(['ERR', 'MISSING_TICKET_B']);
+
+        // Reserve u1 + u2 so both become CLAIMING
+        const held = await queue.reservePair(u1.userId, u2.userId);
+        expect(held.reserved).toBe(true);
+        if (!held.reserved) {
+          return;
+        }
+
+        // ALREADY_CLAIMED_A and ALREADY_CLAIMED_B
+        const claimA = (await client.eval(
+          RESERVE_PAIR_LUA,
+          5,
+          MatchingRedisKeys.queue(),
+          MatchingRedisKeys.claiming(),
+          MatchingRedisKeys.ticket(u1.userId),
+          MatchingRedisKeys.ticket(u3.userId),
+          MatchingRedisKeys.reservation(randomUUID()),
+          u1.userId,
+          u3.userId,
+          randomUUID(),
+          String(Date.now()),
+          String(Date.now() + 10_000),
+          '10',
+          '60',
+        )) as string[];
+        expect(claimA).toEqual(['ERR', 'ALREADY_CLAIMED_A']);
+
+        const claimB = (await client.eval(
+          RESERVE_PAIR_LUA,
+          5,
+          MatchingRedisKeys.queue(),
+          MatchingRedisKeys.claiming(),
+          MatchingRedisKeys.ticket(u3.userId),
+          MatchingRedisKeys.ticket(u2.userId),
+          MatchingRedisKeys.reservation(randomUUID()),
+          u3.userId,
+          u2.userId,
+          randomUUID(),
+          String(Date.now()),
+          String(Date.now() + 10_000),
+          '10',
+          '60',
+        )) as string[];
+        expect(claimB).toEqual(['ERR', 'ALREADY_CLAIMED_B']);
+
+        // Repeated RESTORE_RESERVATION_LUA returns ALREADY_RELEASED idempotently
+        const restore1 = await queue.recoverFailedReservation(held.reservation);
+        expect(restore1).toBe('RELEASED');
+        const restore2 = await queue.recoverFailedReservation(held.reservation);
+        expect(restore2).toBe('ALREADY_RELEASED');
+        await client.del(MatchingRedisKeys.reservation(held.reservation.claimId));
+
+        // Repeated FINALIZE_RESERVATION_LUA returns ALREADY_COMPLETED idempotently
+        const finalClaim = await queue.reservePair(u1.userId, u2.userId);
+        expect(finalClaim.reserved).toBe(true);
+        if (!finalClaim.reserved) {
+          return;
+        }
+        expect(await queue.finalizeReservation(finalClaim.reservation)).toBe('COMPLETED');
+        expect(await queue.finalizeReservation(finalClaim.reservation)).toBe('ALREADY_COMPLETED');
+        await client.del(MatchingRedisKeys.reservation(finalClaim.reservation.claimId));
+      });
+
+      it('reconciles a simulated post-PG-commit finalization gap without restoring matched tickets', async () => {
+        const u1 = await seedEligibleUser(emails[0]!, 's6_fg1_h', 'Gap User 1', true, false);
+        const u2 = await seedEligibleUser(emails[1]!, 's6_fg2_h', 'Gap User 2', true, false);
+        await queue.enqueueUser(u1.userId);
+        await queue.enqueueUser(u2.userId);
+
+        const reserved = await queue.reservePair(u1.userId, u2.userId);
+        expect(reserved.reserved).toBe(true);
+        if (!reserved.reserved) {
+          return;
+        }
+
+        // Simulate PG committing MATCH_FOUND while Redis finalize was missed/dropped:
+        const [minId, maxId] =
+          u1.userId < u2.userId ? [u1.userId, u2.userId] : [u2.userId, u1.userId];
+        await prisma.matchingSession.update({
+          where: { id: reserved.reservation.sessionBId },
+          data: {
+            status: 'CANCELLED',
+            endReason: 'MERGED_INTO_MATCH',
+            mergedIntoSessionId: reserved.reservation.sessionAId,
+            endedAt: new Date(),
+          },
+        });
+        await prisma.matchingSession.update({
+          where: { id: reserved.reservation.sessionAId },
+          data: {
+            status: 'MATCH_FOUND',
+            userAId: minId,
+            userBId: maxId,
+            matchedAt: new Date(),
+            expiresAt: new Date(Date.now() + 30_000),
+          },
+        });
+        await prisma.userActiveMatchingSlot.updateMany({
+          where: { userId: { in: [minId, maxId] } },
+          data: { sessionId: reserved.reservation.sessionAId },
+        });
+
+        // Expire the CLAIMING lease in Redis so the sweeper inspects authoritative PG state
+        const client = redis.getClient()!;
+        const past = Date.now() - 5_000;
+        await client.zadd(MatchingRedisKeys.claiming(), past, u1.userId);
+        await client.zadd(MatchingRedisKeys.claiming(), past, u2.userId);
+
+        const summary = await reconciler.runCycle(new Date());
+        expect(summary.expiredClaimsHandled).toBeGreaterThanOrEqual(1);
+
+        // Matched users must NOT be restored to WAITING; tickets are finalized/removed.
+        expect(await queue.getTicket(u1.userId)).toBeNull();
+        expect(await queue.getTicket(u2.userId)).toBeNull();
+        expect(await client.zscore(MatchingRedisKeys.queue(), u1.userId)).toBeNull();
+        expect(await client.zscore(MatchingRedisKeys.queue(), u2.userId)).toBeNull();
+        const resHash = await client.hgetall(
+          MatchingRedisKeys.reservation(reserved.reservation.claimId),
+        );
+        expect(resHash['status']).toBe('COMPLETED');
+        await client.del(MatchingRedisKeys.reservation(reserved.reservation.claimId));
+      });
     });
   },
 );

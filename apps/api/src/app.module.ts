@@ -13,6 +13,7 @@ import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
 import { InterestsModule } from './interests/interests.module';
 import { MailModule } from './mail/mail.module';
+import { MatchingModule } from './matching/matching.module';
 import { MatchingQueueModule } from './matching/matching-queue.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { RedisModule } from './redis/redis.module';
@@ -42,6 +43,7 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     BlocksModule,
     MatchingQueueModule,
+    MatchingModule,
     UsersModule,
     ProfilesModule,
   ],

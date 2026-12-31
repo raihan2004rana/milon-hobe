@@ -54,6 +54,11 @@ export const MatchingStatusResponseSchema = z.discriminatedUnion('state', [
 ]);
 export type MatchingStatusResponse = z.infer<typeof MatchingStatusResponseSchema>;
 
+export const MatchingSessionActionRequestSchema = z.strictObject({
+  sessionId: MatchingSessionIdSchema,
+});
+export type MatchingSessionActionRequest = z.infer<typeof MatchingSessionActionRequestSchema>;
+
 export const MatchingActionResponseSchema = z.strictObject({
   sessionId: MatchingSessionIdSchema,
   status: MatchingSessionStatusSchema,

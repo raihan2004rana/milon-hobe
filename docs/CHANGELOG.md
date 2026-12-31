@@ -2,6 +2,16 @@
 
 All notable changes to Milon Hobe are recorded in this file.
 
+## [0.4.0-step7] — Phase 04 Step 7: Matching Session Lifecycle & API (2026-12-31)
+
+### Added
+
+- `MatchingSessionActionRequestSchema` (strict `{ sessionId }` UUID payload) in `packages/shared/src/schemas/matching.ts` + schema unit test assertions.
+- `MatchingSessionService` (`apps/api/src/matching/matching-session.service.ts`) implementing deadlock-free advisory + row-locked lifecycle transitions (`MATCH_FOUND -> ACCEPTED -> ACTIVE`, `SKIPPED`, `DISCONNECTED`, lazy `EXPIRED`), idempotent repeated requests, atomic dual-slot release, `MatchingHistory` + `MatchingEvent` persistence, non-PII `AuditService` logging, Redis cooldown writes, and strictly allowlisted safe peer cards.
+- `MatchingController` & `MatchingModule` exposing `GET /matching/status`, `POST /matching/accept`, `POST /matching/skip`, `POST /matching/disconnect`, and `GET /matching/history` with existing session auth, CSRF, throttling, and Zod validation.
+- Unit tests (`matching-session.service.spec.ts`), real PostgreSQL 17 + Redis 7 lifecycle E2E suite (`matching-lifecycle.integration.e2e-spec.ts`), and Step 6 Lua/finalization regression tests in `matching-queue.integration.e2e-spec.ts`.
+- Documented Step 7 endpoints in `docs/API_DOCUMENTATION.md`.
+
 ## [0.4.0-step6] — Phase 04 Step 6: Two-Phase Redis Queue & Reconciliation (2026-12-31)
 
 ### Added

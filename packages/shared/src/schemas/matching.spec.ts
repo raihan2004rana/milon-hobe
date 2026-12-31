@@ -10,6 +10,7 @@ import {
   MatchingHistoryItemSchema,
   MatchingHistoryQuerySchema,
   MatchingPeerCardSchema,
+  MatchingSessionActionRequestSchema,
   MatchingSessionStatusSchema,
   MatchingStatusResponseSchema,
 } from './matching';
@@ -137,6 +138,22 @@ describe('matching and block Zod schemas', () => {
         status: 'ACTIVE',
       }).success,
     ).toBe(true);
+    expect(
+      MatchingSessionActionRequestSchema.safeParse({
+        sessionId: SAMPLE_SESSION_ID,
+      }).success,
+    ).toBe(true);
+    expect(
+      MatchingSessionActionRequestSchema.safeParse({
+        sessionId: SAMPLE_SESSION_ID,
+        userId: SAMPLE_SESSION_ID,
+      }).success,
+    ).toBe(false);
+    expect(
+      MatchingSessionActionRequestSchema.safeParse({
+        sessionId: 'not-a-uuid',
+      }).success,
+    ).toBe(false);
     expect(
       CancelMatchingQueueResponseSchema.safeParse({
         cancelled: true,

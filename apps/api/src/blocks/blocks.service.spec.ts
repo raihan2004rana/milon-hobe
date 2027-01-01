@@ -10,6 +10,8 @@ const BLOCKED_AT = new Date('2026-12-31T08:45:00.000Z');
 
 function makeMocks() {
   const prisma = {
+    $executeRaw: jest.fn().mockResolvedValue(1),
+    $transaction: jest.fn(),
     userProfile: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -21,7 +23,17 @@ function makeMocks() {
       findMany: jest.fn(),
       findFirst: jest.fn(),
     },
+    exclusiveConnection: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    meetingRequest: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    meetingLocationShare: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
   };
+  prisma.$transaction.mockImplementation((fn: (tx: typeof prisma) => unknown) => fn(prisma));
   const audit = {
     record: jest.fn().mockResolvedValue(undefined),
   };
@@ -57,6 +69,19 @@ describe('BlocksService', () => {
       metadata: { outcome: 'blocked' },
       ipAddress: '203.0.113.1',
     });
+    expect(prisma.exclusiveConnection.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userAId: USER_A,
+          userBId: USER_B,
+          status: { in: ['PENDING', 'ACTIVE'] },
+        }),
+        data: expect.objectContaining({
+          status: 'SAFETY_ENDED',
+          endedByUserId: null,
+        }),
+      }),
+    );
   });
 
   it('rejects self-blocking and nonexistent handles', async () => {

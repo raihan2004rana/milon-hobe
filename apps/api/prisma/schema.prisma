@@ -59,6 +59,14 @@ enum ConsentType {
   PRIVACY_POLICY
   AGE_18_ATTESTATION
   MATCHING_DATA_USE
+  PERSONALITY_ASSESSMENT_DATA_USE
+  PERSONALITY_AI_INSIGHT_DATA_PROCESSING
+  IDENTITY_VERIFICATION_DATA_PROCESSING
+  AGE_VERIFICATION_DATA_PROCESSING
+  MEETING_DATA_PROCESSING
+  LOCATION_SHARING
+  EMERGENCY_CONTACT_DATA_PROCESSING
+  SAFETY_NOTIFICATION_AUTHORIZATION
 }
 
 enum AuthTokenType {
@@ -123,6 +131,152 @@ enum MatchingEventType {
   EXPIRED
 }
 
+enum AssessmentQuestionnaireStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+enum AssessmentQuestionType {
+  LIKERT_5
+  SINGLE_CHOICE
+  MULTI_CHOICE
+}
+
+enum AssessmentAttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum ExclusiveConnectionStatus {
+  PENDING
+  ACTIVE
+  DECLINED
+  CANCELLED
+  ENDED
+  EXPIRED
+  SAFETY_ENDED
+}
+
+enum SafetyReportCategory {
+  HARASSMENT
+  ABUSIVE_BEHAVIOR
+  THREATS_OR_INTIMIDATION
+  SPAM
+  FAKE_OR_IMPERSONATION_PROFILE
+  INAPPROPRIATE_PROFILE_CONTENT
+  UNWANTED_CONTACT
+  SEXUAL_HARASSMENT
+  SCAM_OR_FRAUD
+  PRIVACY_VIOLATION
+  OTHER
+}
+
+enum SafetyReportStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  NEEDS_MORE_INFORMATION
+  ACTION_TAKEN
+  NO_ACTION
+  DISMISSED
+  CLOSED
+}
+
+enum SafetyReportPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum SafetyEvidenceType {
+  PROFILE_REF
+  MATCHING_SESSION_REF
+  EXCLUSIVE_CONNECTION_REF
+}
+
+enum ModerationActionType {
+  WARNING
+  ACCOUNT_RESTRICTION
+  TEMPORARY_SUSPENSION
+  PERMANENT_SUSPENSION
+  REPORT_DISMISSED
+  NO_ACTION
+}
+
+enum ModerationActionStatus {
+  ACTIVE
+  EXPIRED
+  OVERTURNED
+  SUPERSEDED
+}
+
+enum ModerationAppealStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  UPHELD
+  OVERTURNED
+  CLOSED
+}
+
+enum VerificationType {
+  ADULT_AGE_VERIFICATION
+  IDENTITY_VERIFICATION
+  OPTIONAL_SELFIE_LIVENESS_VERIFICATION
+}
+
+enum VerificationStatus {
+  NOT_STARTED
+  PENDING
+  IN_REVIEW
+  VERIFIED
+  REJECTED
+  EXPIRED
+  CANCELLED
+  REQUIRES_RESUBMISSION
+}
+
+enum VerificationRejectionReason {
+  DOCUMENT_UNREADABLE
+  EXPIRED_DOCUMENT
+  AGE_THRESHOLD_NOT_MET
+  MISMATCHED_INFORMATION
+  PROVIDER_INCONCLUSIVE
+  POLICY_VIOLATION
+  OTHER
+}
+
+enum MeetingStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  SCHEDULED
+  COMPLETED
+  EXPIRED
+  SAFETY_CANCELLED
+}
+
+enum MeetingType {
+  COFFEE_OR_TEA
+  WALK_IN_PUBLIC_PARK
+  MEAL_PUBLIC_VENUE
+  MUSEUM_OR_EVENT
+  OTHER_PUBLIC_PLACE
+}
+
+enum EmergencyContactMethod {
+  EMAIL
+  PHONE
+}
+
+enum SafetyCheckInType {
+  CHECK_IN
+  SAFE_COMPLETION
+  CONTACT_NOTIFICATION_REQUESTED
+}
+
 model User {
   id                  String        @id @default(uuid()) @db.Uuid
   email               String        @unique @db.VarChar(254)
@@ -156,6 +310,32 @@ model User {
   matchingHistoryA      MatchingHistory[]          @relation("MatchingHistoryUserA")
   matchingHistoryB      MatchingHistory[]          @relation("MatchingHistoryUserB")
   matchingEvents        MatchingEvent[]            @relation("MatchingEventActor")
+  assessmentAttempts    AssessmentAttempt[]
+  assessmentResults     AssessmentResult[]
+  exclusiveConnectionsA ExclusiveConnection[]      @relation("ExclusiveConnectionUserA")
+  exclusiveConnectionsB ExclusiveConnection[]      @relation("ExclusiveConnectionUserB")
+  connectionsInitiated  ExclusiveConnection[]      @relation("ExclusiveConnectionInitiator")
+  connectionsReceived   ExclusiveConnection[]      @relation("ExclusiveConnectionRecipient")
+  connectionsEnded      ExclusiveConnection[]      @relation("ExclusiveConnectionEndedBy")
+  reportsSubmitted      SafetyReport[]             @relation("ReportsSubmitted")
+  reportsReceived       SafetyReport[]             @relation("ReportsReceived")
+  reportsAssigned       SafetyReport[]             @relation("ReportsAssigned")
+  moderationNotes       ModerationNote[]           @relation("ModerationNoteAuthor")
+  moderationActionsOn   ModerationAction[]         @relation("ModerationActionTarget")
+  moderationActionsBy   ModerationAction[]         @relation("ModerationActionModerator")
+  appealsSubmitted      ModerationAppeal[]         @relation("AppealsSubmitted")
+  appealsReviewed       ModerationAppeal[]         @relation("AppealsReviewed")
+  verificationRequests  VerificationRequest[]      @relation("VerificationOwner")
+  verificationsReviewed VerificationRequest[]      @relation("VerificationReviewer")
+  meetingPreference     MeetingPreference?
+  meetingsA             MeetingRequest[]           @relation("MeetingUserA")
+  meetingsB             MeetingRequest[]           @relation("MeetingUserB")
+  meetingsInitiated     MeetingRequest[]           @relation("MeetingInitiator")
+  meetingsRecipient     MeetingRequest[]           @relation("MeetingRecipient")
+  locationSharesOwned   MeetingLocationShare[]     @relation("LocationShareOwner")
+  locationSharesTarget  MeetingLocationShare[]     @relation("LocationShareRecipient")
+  emergencyContacts     EmergencyContact[]
+  safetyCheckInEvents   SafetyCheckInEvent[]
 
   @@index([accountStatus])
   @@map("users")
@@ -394,6 +574,7 @@ model MatchingSession {
   activeSlots        UserActiveMatchingSlot[]
   history            MatchingHistory?
   events             MatchingEvent[]
+  exclusiveConnections ExclusiveConnection[]
 
   @@index([status, expiresAt])
   @@index([status, lastHeartbeatAt])
@@ -452,4 +633,443 @@ model MatchingEvent {
 
   @@index([sessionId, createdAt])
   @@map("matching_events")
+}
+
+// ============================================================================
+// Phase 05 Step 1 — Non-clinical Personality Assessment Foundation
+// Strictly private to the owning user. Never exposed publicly or in peer cards.
+// Published questionnaire versions, questions, and options are immutable (DB triggers).
+// ============================================================================
+
+model PersonalityDimension {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique @db.VarChar(50)
+  displayName String   @map("display_name") @db.VarChar(80)
+  description String   @db.VarChar(400)
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  questions AssessmentQuestion[]
+
+  @@index([isActive, sortOrder])
+  @@map("personality_dimensions")
+}
+
+model AssessmentQuestionnaire {
+  id          String                        @id @default(uuid()) @db.Uuid
+  key         String                        @db.VarChar(60)
+  version     Int
+  title       String                        @db.VarChar(120)
+  description String                        @db.VarChar(600)
+  disclaimer  String                        @db.VarChar(500)
+  status      AssessmentQuestionnaireStatus @default(DRAFT)
+  publishedAt DateTime?                     @map("published_at")
+  createdAt   DateTime                      @default(now()) @map("created_at")
+  updatedAt   DateTime                      @updatedAt @map("updated_at")
+
+  questions AssessmentQuestion[]
+  attempts  AssessmentAttempt[]
+  results   AssessmentResult[]
+
+  @@unique([key, version])
+  @@index([key, status, version])
+  @@map("assessment_questionnaires")
+}
+
+model AssessmentQuestion {
+  id              String                 @id @default(uuid()) @db.Uuid
+  questionnaireId String                 @map("questionnaire_id") @db.Uuid
+  dimensionId     String                 @map("dimension_id") @db.Uuid
+  questionKey     String                 @map("question_key") @db.VarChar(60)
+  prompt          String                 @db.VarChar(500)
+  questionType    AssessmentQuestionType @map("question_type")
+  displayOrder    Int                    @map("display_order")
+  isRequired      Boolean                @default(true) @map("is_required")
+  isActive        Boolean                @default(true) @map("is_active")
+  minSelections   Int                    @default(1) @map("min_selections")
+  maxSelections   Int                    @default(5) @map("max_selections")
+  scoringWeight   Float                  @default(1.0) @map("scoring_weight")
+  reverseScored   Boolean                @default(false) @map("reverse_scored")
+  createdAt       DateTime               @default(now()) @map("created_at")
+  updatedAt       DateTime               @updatedAt @map("updated_at")
+
+  questionnaire AssessmentQuestionnaire @relation(fields: [questionnaireId], references: [id], onDelete: Restrict)
+  dimension     PersonalityDimension    @relation(fields: [dimensionId], references: [id], onDelete: Restrict)
+  options       AssessmentOption[]
+  answers       AssessmentAnswer[]
+
+  @@unique([questionnaireId, questionKey])
+  @@unique([questionnaireId, displayOrder])
+  @@index([questionnaireId, isActive, displayOrder])
+  @@index([dimensionId])
+  @@map("assessment_questions")
+}
+
+model AssessmentOption {
+  id           String   @id @default(uuid()) @db.Uuid
+  questionId   String   @map("question_id") @db.Uuid
+  optionKey    String   @map("option_key") @db.VarChar(60)
+  label        String   @db.VarChar(160)
+  displayOrder Int      @map("display_order")
+  scoreValue   Float    @map("score_value")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  question        AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedAnswers AssessmentAnswer[]
+
+  @@unique([questionId, optionKey])
+  @@unique([questionId, displayOrder])
+  @@index([questionId, displayOrder])
+  @@map("assessment_options")
+}
+
+model AssessmentAttempt {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  userId               String                  @map("user_id") @db.Uuid
+  questionnaireId      String                  @map("questionnaire_id") @db.Uuid
+  questionnaireVersion Int                     @map("questionnaire_version")
+  status               AssessmentAttemptStatus @default(IN_PROGRESS)
+  startedAt            DateTime                @default(now()) @map("started_at")
+  completedAt          DateTime?               @map("completed_at")
+  abandonedAt          DateTime?               @map("abandoned_at")
+  updatedAt            DateTime                @updatedAt @map("updated_at")
+
+  user          User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionnaire AssessmentQuestionnaire @relation(fields: [questionnaireId], references: [id], onDelete: Restrict)
+  answers       AssessmentAnswer[]
+  results       AssessmentResult[]
+
+  @@index([userId, status, startedAt])
+  @@index([userId, questionnaireId])
+  @@index([questionnaireId])
+  @@map("assessment_attempts")
+}
+
+model AssessmentAnswer {
+  id                String   @id @default(uuid()) @db.Uuid
+  attemptId         String   @map("attempt_id") @db.Uuid
+  questionId        String   @map("question_id") @db.Uuid
+  selectedOptionId  String?  @map("selected_option_id") @db.Uuid
+  selectedOptionIds String[] @default([]) @map("selected_option_ids") @db.Uuid
+  likertValue       Int?     @map("likert_value")
+  answeredAt        DateTime @default(now()) @map("answered_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  attempt        AssessmentAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question       AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption AssessmentOption?  @relation(fields: [selectedOptionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@index([questionId])
+  @@map("assessment_answers")
+}
+
+model AssessmentResult {
+  id                   String   @id @default(uuid()) @db.Uuid
+  attemptId            String   @map("attempt_id") @db.Uuid
+  userId               String   @map("user_id") @db.Uuid
+  questionnaireId      String   @map("questionnaire_id") @db.Uuid
+  questionnaireVersion Int      @map("questionnaire_version")
+  algorithmVersion     String   @map("algorithm_version") @db.VarChar(32)
+  dimensionScores      Json     @map("dimension_scores")
+  isLatestForAlgorithm Boolean  @default(true) @map("is_latest_for_algorithm")
+  calculatedAt         DateTime @default(now()) @map("calculated_at")
+
+  attempt       AssessmentAttempt       @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  user          User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionnaire AssessmentQuestionnaire @relation(fields: [questionnaireId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, algorithmVersion])
+  @@index([userId, questionnaireVersion, calculatedAt])
+  @@index([questionnaireId])
+  @@map("assessment_results")
+}
+
+// ============================================================================
+// Phase 06 — Exclusive Connections & Mutual Connection Lifecycle
+// Voluntary, mutual, revocable platform connection derived ONLY from a valid
+// matching session. Never stores private reasons, contact details, or scores.
+// Canonical ordering (user_a_id < user_b_id) and partial unique index on
+// live statuses (PENDING, ACTIVE) are enforced in PostgreSQL SQL migration.
+// ============================================================================
+
+model ExclusiveConnection {
+  id                  String                    @id @default(uuid()) @db.Uuid
+  matchingSessionId   String                    @map("matching_session_id") @db.Uuid
+  userAId             String                    @map("user_a_id") @db.Uuid
+  userBId             String                    @map("user_b_id") @db.Uuid
+  initiatorUserId     String                    @map("initiator_user_id") @db.Uuid
+  recipientUserId     String                    @map("recipient_user_id") @db.Uuid
+  status              ExclusiveConnectionStatus @default(PENDING)
+  initiatorAcceptedAt DateTime                  @default(now()) @map("initiator_accepted_at")
+  recipientAcceptedAt DateTime?                 @map("recipient_accepted_at")
+  activatedAt         DateTime?                 @map("activated_at")
+  declinedAt          DateTime?                 @map("declined_at")
+  cancelledAt         DateTime?                 @map("cancelled_at")
+  endedAt             DateTime?                 @map("ended_at")
+  endedByUserId       String?                   @map("ended_by_user_id") @db.Uuid
+  expiresAt           DateTime                  @map("expires_at")
+  createdAt           DateTime                  @default(now()) @map("created_at")
+  updatedAt           DateTime                  @updatedAt @map("updated_at")
+
+  matchingSession MatchingSession @relation(fields: [matchingSessionId], references: [id], onDelete: Cascade)
+  userA           User            @relation("ExclusiveConnectionUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB           User            @relation("ExclusiveConnectionUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  initiator       User            @relation("ExclusiveConnectionInitiator", fields: [initiatorUserId], references: [id], onDelete: Cascade)
+  recipient       User             @relation("ExclusiveConnectionRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  endedBy         User?            @relation("ExclusiveConnectionEndedBy", fields: [endedByUserId], references: [id], onDelete: SetNull)
+  meetingRequests MeetingRequest[]
+
+  @@index([userAId, status, updatedAt])
+  @@index([userBId, status, updatedAt])
+  @@index([matchingSessionId, createdAt])
+  @@index([status, expiresAt])
+  @@map("exclusive_connections")
+}
+
+// ============================================================================
+// Phase 07 — Safety, Reporting, Trust & Moderation System
+// Metadata-only evidence references (no binary uploads / no public URLs).
+// Reporter identity and internal notes are strictly isolated from reported users.
+// ============================================================================
+
+model SafetyReport {
+  id             String               @id @default(uuid()) @db.Uuid
+  reporterUserId String?              @map("reporter_user_id") @db.Uuid
+  targetUserId   String               @map("target_user_id") @db.Uuid
+  category       SafetyReportCategory
+  priority       SafetyReportPriority @default(LOW)
+  status         SafetyReportStatus   @default(SUBMITTED)
+  description    String?              @db.VarChar(1000)
+  assignedToId   String?              @map("assigned_to_id") @db.Uuid
+  reviewedAt     DateTime?            @map("reviewed_at")
+  closedAt       DateTime?            @map("closed_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  reporter     User?               @relation("ReportsSubmitted", fields: [reporterUserId], references: [id], onDelete: SetNull)
+  target       User                @relation("ReportsReceived", fields: [targetUserId], references: [id], onDelete: Cascade)
+  assignedTo   User?               @relation("ReportsAssigned", fields: [assignedToId], references: [id], onDelete: SetNull)
+  evidenceRefs ReportEvidenceRef[]
+  notes        ModerationNote[]
+  actions      ModerationAction[]
+
+  @@index([status, priority, createdAt])
+  @@index([reporterUserId, createdAt])
+  @@index([targetUserId, status])
+  @@index([assignedToId, status])
+  @@map("safety_reports")
+}
+
+model ReportEvidenceRef {
+  id           String             @id @default(uuid()) @db.Uuid
+  reportId     String             @map("report_id") @db.Uuid
+  evidenceType SafetyEvidenceType @map("evidence_type")
+  referenceId  String             @map("reference_id") @db.Uuid
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  report SafetyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("report_evidence_refs")
+}
+
+model ModerationNote {
+  id           String   @id @default(uuid()) @db.Uuid
+  reportId     String   @map("report_id") @db.Uuid
+  authorUserId String?  @map("author_user_id") @db.Uuid
+  content      String   @db.VarChar(1000)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  report SafetyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  author User?        @relation("ModerationNoteAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@index([reportId, createdAt])
+  @@map("moderation_notes")
+}
+
+model ModerationAction {
+  id              String                 @id @default(uuid()) @db.Uuid
+  reportId        String?                @map("report_id") @db.Uuid
+  targetUserId    String                 @map("target_user_id") @db.Uuid
+  moderatorUserId String?                @map("moderator_user_id") @db.Uuid
+  actionType      ModerationActionType   @map("action_type")
+  status          ModerationActionStatus @default(ACTIVE)
+  reasonCategory  String                 @map("reason_category") @db.VarChar(60)
+  userExplanation String                 @map("user_explanation") @db.VarChar(500)
+  effectiveAt     DateTime               @default(now()) @map("effective_at")
+  expiresAt       DateTime?              @map("expires_at")
+  updatedAt       DateTime               @updatedAt @map("updated_at")
+
+  report    SafetyReport?      @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  target    User               @relation("ModerationActionTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  moderator User?              @relation("ModerationActionModerator", fields: [moderatorUserId], references: [id], onDelete: SetNull)
+  appeals   ModerationAppeal[]
+
+  @@index([targetUserId, status, expiresAt])
+  @@index([reportId])
+  @@index([status, expiresAt])
+  @@map("moderation_actions")
+}
+
+model ModerationAppeal {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  moderationActionId  String                 @map("moderation_action_id") @db.Uuid
+  appellantUserId     String                 @map("appellant_user_id") @db.Uuid
+  reviewerUserId      String?                @map("reviewer_user_id") @db.Uuid
+  status              ModerationAppealStatus @default(SUBMITTED)
+  explanation         String?                @db.VarChar(1000)
+  decisionExplanation String?                @map("decision_explanation") @db.VarChar(500)
+  reviewedAt          DateTime?              @map("reviewed_at")
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+
+  moderationAction ModerationAction @relation(fields: [moderationActionId], references: [id], onDelete: Cascade)
+  appellant        User             @relation("AppealsSubmitted", fields: [appellantUserId], references: [id], onDelete: Cascade)
+  reviewer         User?            @relation("AppealsReviewed", fields: [reviewerUserId], references: [id], onDelete: SetNull)
+
+  @@index([appellantUserId, createdAt])
+  @@index([status, createdAt])
+  @@index([moderationActionId])
+  @@map("moderation_appeals")
+}
+
+// ============================================================================
+// Phase 08 — Identity Verification, Adult Safeguards & Consent-Based Meetings
+// Strictly NO raw identity documents, document numbers, scans, selfies, or
+// biometric templates stored in PostgreSQL. Only opaque provider references.
+// ============================================================================
+
+model VerificationRequest {
+  id                      String                       @id @default(uuid()) @db.Uuid
+  userId                  String                       @map("user_id") @db.Uuid
+  verificationType        VerificationType             @map("verification_type")
+  status                  VerificationStatus           @default(PENDING)
+  providerId              String?                      @map("provider_id") @db.VarChar(32)
+  providerRef             String?                      @map("provider_ref") @db.VarChar(128)
+  providerVerifiedAt      DateTime?                    @map("provider_verified_at")
+  providerAttestationHash String?                      @map("provider_attestation_hash") @db.VarChar(64)
+  rejectionReasonCategory VerificationRejectionReason? @map("rejection_reason_category")
+  reviewedByUserId        String?                      @map("reviewed_by_user_id") @db.Uuid
+  verifiedAt              DateTime?                    @map("verified_at")
+  expiresAt               DateTime?                    @map("expires_at")
+  revokedAt               DateTime?                    @map("revoked_at")
+  cancelledAt             DateTime?                    @map("cancelled_at")
+  createdAt               DateTime                     @default(now()) @map("created_at")
+  updatedAt               DateTime                     @updatedAt @map("updated_at")
+
+  user       User  @relation("VerificationOwner", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("VerificationReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([providerId, providerRef])
+  @@index([userId, verificationType, status])
+  @@index([userId, verificationType, createdAt])
+  @@index([status, createdAt])
+  @@map("verification_requests")
+}
+
+model MeetingPreference {
+  userId               String       @id @map("user_id") @db.Uuid
+  preferredMeetingType MeetingType? @map("preferred_meeting_type")
+  preferPublicPlace    Boolean      @default(true) @map("prefer_public_place")
+  preferredLanguage    String       @default("en") @map("preferred_language") @db.VarChar(16)
+  accessibilityNotes   String?      @map("accessibility_notes") @db.VarChar(400)
+  generalScheduleNote  String?      @map("general_schedule_note") @db.VarChar(400)
+  updatedAt            DateTime     @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("meeting_preferences")
+}
+
+model MeetingRequest {
+  id                    String        @id @default(uuid()) @db.Uuid
+  exclusiveConnectionId String        @map("exclusive_connection_id") @db.Uuid
+  userAId               String        @map("user_a_id") @db.Uuid
+  userBId               String        @map("user_b_id") @db.Uuid
+  initiatorUserId       String        @map("initiator_user_id") @db.Uuid
+  recipientUserId       String        @map("recipient_user_id") @db.Uuid
+  status                MeetingStatus @default(PENDING)
+  meetingType           MeetingType   @map("meeting_type")
+  note                  String?       @db.VarChar(400)
+  proposedTime          DateTime?     @map("proposed_time")
+  proposedVenueLabel    String?       @map("proposed_venue_label") @db.VarChar(160)
+  userAConfirmedAt      DateTime?     @map("user_a_confirmed_at")
+  userBConfirmedAt      DateTime?     @map("user_b_confirmed_at")
+  initiatorCheckedInAt  DateTime?     @map("initiator_checked_in_at")
+  recipientCheckedInAt  DateTime?     @map("recipient_checked_in_at")
+  initiatorSafeDoneAt   DateTime?     @map("initiator_safe_done_at")
+  recipientSafeDoneAt   DateTime?     @map("recipient_safe_done_at")
+  expiresAt             DateTime      @map("expires_at")
+  completedAt           DateTime?     @map("completed_at")
+  cancelledAt           DateTime?     @map("cancelled_at")
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+
+  exclusiveConnection ExclusiveConnection    @relation(fields: [exclusiveConnectionId], references: [id], onDelete: Cascade)
+  userA               User                   @relation("MeetingUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB               User                   @relation("MeetingUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  initiator           User                   @relation("MeetingInitiator", fields: [initiatorUserId], references: [id], onDelete: Cascade)
+  recipient           User                   @relation("MeetingRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  locationShares      MeetingLocationShare[]
+  checkInEvents       SafetyCheckInEvent[]
+
+  @@index([userAId, status, updatedAt])
+  @@index([userBId, status, updatedAt])
+  @@index([exclusiveConnectionId, createdAt])
+  @@index([status, expiresAt])
+  @@map("meeting_requests")
+}
+
+model MeetingLocationShare {
+  id              String    @id @default(uuid()) @db.Uuid
+  meetingId       String    @map("meeting_id") @db.Uuid
+  ownerUserId     String    @map("owner_user_id") @db.Uuid
+  recipientUserId String    @map("recipient_user_id") @db.Uuid
+  approxLabel     String    @map("approx_label") @db.VarChar(120)
+  expiresAt       DateTime  @map("expires_at")
+  revokedAt       DateTime? @map("revoked_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  meeting   MeetingRequest @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  owner     User           @relation("LocationShareOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  recipient User           @relation("LocationShareRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId, ownerUserId, revokedAt])
+  @@index([expiresAt])
+  @@map("meeting_location_shares")
+}
+
+model EmergencyContact {
+  id            String                 @id @default(uuid()) @db.Uuid
+  userId        String                 @map("user_id") @db.Uuid
+  label         String                 @db.VarChar(60)
+  contactMethod EmergencyContactMethod @map("contact_method")
+  contactValue  String                 @map("contact_value") @db.VarChar(120)
+  isVerified    Boolean                @default(false) @map("is_verified")
+  createdAt     DateTime               @default(now()) @map("created_at")
+  updatedAt     DateTime               @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("emergency_contacts")
+}
+
+model SafetyCheckInEvent {
+  id             String            @id @default(uuid()) @db.Uuid
+  meetingId      String            @map("meeting_id") @db.Uuid
+  userId         String            @map("user_id") @db.Uuid
+  eventType      SafetyCheckInType @map("event_type")
+  deliveryStatus String            @map("delivery_status") @db.VarChar(40)
+  recordedAt     DateTime          @default(now()) @map("recorded_at")
+
+  meeting MeetingRequest @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId, userId, recordedAt])
+  @@map("safety_check_in_events")
 }

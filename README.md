@@ -3,8 +3,8 @@
 **Meet Beyond Boundaries.**  
 A global, 18+ social discovery platform designed for meaningful human connections, privacy, consent, safety, and accessibility.
 
-> **Current status:** Phase 01–03 complete; Phase 04 Steps 1–5 complete & verified (`ioredis` Redis foundation, shared matching contracts & UTC age helper, additive matching schema/migration, `BlocksModule`, eligibility/preferences/history services).  
-> Phase 04 Step 6+ (Redis queue/Lua engine, matching APIs/UI) and later modules (personality scoring, real-time chat, AI moderation, identity verification, meetings, admin analytics) remain **planned**.
+> **Current status:** Phase 01–08 complete & trust-boundary hardened (Auth/DB foundation, Profiles/Preferences, Random Matching Engine, versioned Personality Assessment & AI-assisted explanatory insight layer with light-theme `/assessment` UI, mutual Exclusive Connections across `/connections` & `/discover`, Safety/Reporting/Trust & Moderation across `/safety` and RBAC-gated `/moderation`, and Verification/Adult Safeguards/Consent-Based Meetings across `/verification`, `/meetings`, `/settings/meeting-preferences`, and `/settings/emergency-contacts`). External AI inference (`AI_INSIGHTS_ENABLED=false`, `AI_MODERATION_ENABLED=false`, `AI_PROVIDER=none`), identity/age verification providers (`IDENTITY_VERIFICATION_ENABLED=false`, `AGE_VERIFICATION_ENABLED=false`, `LIVENESS_VERIFICATION_ENABLED=false`, `IDENTITY_VERIFICATION_PROVIDER=none`), live location sharing (`LOCATION_SHARING_ENABLED=false`), and emergency notifications (`EMERGENCY_NOTIFICATIONS_ENABLED=false`) remain **disabled/unconfigured by default**. Because protected meeting operations strictly require provider-attested `ADULT_AGE_VERIFICATION` (`TRUSTED_VERIFIED`), meeting creation/acceptance/scheduling fail closed while no external age verification provider is configured; self-declared registration age never satisfies trusted verification.
+> Real-time chat, push/email notifications, binary evidence uploads, and admin analytics remain **planned**.
 
 ## Repository Structure
 

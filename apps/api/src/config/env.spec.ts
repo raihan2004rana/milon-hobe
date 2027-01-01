@@ -13,6 +13,19 @@ describe('validateEnv', () => {
     expect(env.MATCH_WORKER_ENABLED).toBe(true);
     expect(env.MATCH_WORKER_INTERVAL_MS).toBe(2500);
     expect(env.MATCH_WORKER_MAX_PAIRS_PER_CYCLE).toBe(20);
+    expect(env.AI_INSIGHTS_ENABLED).toBe(false);
+    expect(env.AI_MODERATION_ENABLED).toBe(false);
+    expect(env.IDENTITY_VERIFICATION_ENABLED).toBe(false);
+    expect(env.IDENTITY_VERIFICATION_PROVIDER).toBe('none');
+    expect(env.AGE_VERIFICATION_ENABLED).toBe(false);
+    expect(env.LIVENESS_VERIFICATION_ENABLED).toBe(false);
+    expect(env.LOCATION_SHARING_ENABLED).toBe(false);
+    expect(env.EMERGENCY_NOTIFICATIONS_ENABLED).toBe(false);
+    expect(env.VERIFICATION_TIMEOUT_MS).toBe(5000);
+    expect(env.AI_PROVIDER).toBe('none');
+    expect(env.AI_TIMEOUT_MS).toBe(5000);
+    expect(env.AI_MAX_INPUT_CHARS).toBe(4000);
+    expect(env.AI_MAX_OUTPUT_CHARS).toBe(2500);
   });
 
   it('rejects invalid API_PORT', () => {
@@ -42,6 +55,18 @@ describe('validateEnv', () => {
       /Invalid environment configuration/,
     );
     expect(() => validateEnv({ MATCH_WORKER_MAX_PAIRS_PER_CYCLE: '0' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    expect(validateEnv({ AI_INSIGHTS_ENABLED: 'true', AI_PROVIDER: 'None' }).AI_PROVIDER).toBe(
+      'none',
+    );
+    expect(() => validateEnv({ AI_PROVIDER: 'bad provider!' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    expect(() => validateEnv({ AI_TIMEOUT_MS: '100' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    expect(() => validateEnv({ AI_MAX_OUTPUT_CHARS: '50' })).toThrow(
       /Invalid environment configuration/,
     );
   });

@@ -4,7 +4,18 @@ export interface PostLoginDestination {
   isOnboardingRequired: boolean;
 }
 
-const ALLOWED_REDIRECT_PREFIXES = ['/discover', '/onboarding', '/settings', '/u/'];
+const ALLOWED_REDIRECT_PREFIXES = [
+  '/discover',
+  '/connections',
+  '/assessment',
+  '/safety',
+  '/moderation',
+  '/verification',
+  '/meetings',
+  '/onboarding',
+  '/settings',
+  '/u/',
+];
 
 /**
  * Validates an optional post-login redirect target as a safe same-origin relative path
@@ -71,9 +82,20 @@ export function resolvePostLoginDestination(
 
   const safeNext = resolveSafeRedirectPath(rawNext);
   if (safeNext && !safeNext.startsWith('/onboarding')) {
+    const label = safeNext.startsWith('/discover')
+      ? 'Go to Discover'
+      : safeNext.startsWith('/connections')
+        ? 'Go to Connections'
+        : safeNext.startsWith('/assessment')
+          ? 'Go to Assessment'
+          : safeNext.startsWith('/verification')
+            ? 'Go to Verification'
+            : safeNext.startsWith('/meetings')
+              ? 'Go to Meetings'
+              : 'Continue';
     return {
       href: safeNext,
-      label: safeNext.startsWith('/discover') ? 'Go to Discover' : 'Continue',
+      label,
       isOnboardingRequired: false,
     };
   }

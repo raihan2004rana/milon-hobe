@@ -9,6 +9,8 @@ import type {
   MatchingHistoryItem,
   MatchingStatusResponse,
 } from '@milon-hobe/shared';
+import { MatchingInsightPanel } from '@/components/assessment/matching-insight-panel';
+import { ExclusiveConnectionPanel } from '@/components/connections/exclusive-connection-panel';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
 import { DiscoverHeader } from './discover-header';
 import { MatchingHistorySection } from './matching-history-section';
@@ -731,6 +733,8 @@ export function MatchingWorkspace() {
                     </p>
                   )}
 
+                  <MatchingInsightPanel sessionId={status.sessionId} sessionState={status.state} />
+
                   <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-xs text-text-secondary">
                       {countdown
@@ -776,6 +780,8 @@ export function MatchingWorkspace() {
 
                   {status.peer ? <PeerProfileCard peer={status.peer} /> : null}
 
+                  <MatchingInsightPanel sessionId={status.sessionId} sessionState={status.state} />
+
                   <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-end">
                     <button
                       type="button"
@@ -812,6 +818,10 @@ export function MatchingWorkspace() {
                   {status.peer ? (
                     <PeerProfileCard peer={status.peer} subtitle="Active mutual connection" />
                   ) : null}
+
+                  <ExclusiveConnectionPanel sessionId={status.sessionId} />
+
+                  <MatchingInsightPanel sessionId={status.sessionId} sessionState={status.state} />
 
                   {confirmDisconnectOpen ? (
                     <div

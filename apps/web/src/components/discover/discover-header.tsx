@@ -9,9 +9,15 @@ interface DiscoverHeaderProps {
   user: AuthSummaryResponse | null;
   signingOut: boolean;
   onSignOut: () => void;
+  activePath?: string;
 }
 
-export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderProps) {
+export function DiscoverHeader({
+  user,
+  signingOut,
+  onSignOut,
+  activePath = '/discover',
+}: DiscoverHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -57,7 +63,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
 
   return (
     <header className="sticky top-0 z-20 border-b border-border-subtle bg-bg-primary/95 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+      <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-6">
           <Link href="/" className="flex min-h-[44px] items-center gap-2.5">
             <span
@@ -85,7 +91,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
               >
                 {BRAND.name}
               </span>
-              <span className="hidden text-[11px] text-text-secondary sm:block">
+              <span className="hidden whitespace-nowrap text-[11px] text-text-secondary sm:block">
                 {BRAND.tagline}
               </span>
             </span>
@@ -93,14 +99,14 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
 
           <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
             {navItems.map((item) => {
-              const isDiscover = item.href === '/discover';
+              const isActive = item.href === activePath;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  aria-current={isDiscover ? 'page' : undefined}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                    isDiscover
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                    isActive
                       ? 'bg-[#F5F2FD] text-[#5B41B4]'
                       : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
                   }`}
@@ -117,6 +123,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
             <div ref={menuRef} className="relative">
               <button
                 type="button"
+                aria-label={menuOpen ? 'Close account menu' : 'Open account menu'}
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
                 onClick={() => setMenuOpen((prev) => !prev)}
@@ -194,6 +201,30 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
                     >
                       Privacy settings
                     </Link>
+                    <Link
+                      role="menuitem"
+                      href="/verification"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
+                    >
+                      Verification Center
+                    </Link>
+                    <Link
+                      role="menuitem"
+                      href="/meetings"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
+                    >
+                      Meetings
+                    </Link>
+                    <Link
+                      role="menuitem"
+                      href="/safety"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
+                    >
+                      Safety Center
+                    </Link>
                   </div>
                   <div className="border-t border-border-subtle pt-1">
                     <button
@@ -252,15 +283,15 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
         >
           <div className="flex flex-col gap-1">
             {navItems.map((item) => {
-              const isDiscover = item.href === '/discover';
+              const isActive = item.href === activePath;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  aria-current={isDiscover ? 'page' : undefined}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => setMobileNavOpen(false)}
                   className={`flex min-h-[44px] items-center rounded-lg px-3 py-2.5 text-sm font-medium ${
-                    isDiscover
+                    isActive
                       ? 'bg-[#F5F2FD] text-[#5B41B4]'
                       : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
                   }`}

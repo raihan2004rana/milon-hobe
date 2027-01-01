@@ -7,6 +7,8 @@ import {
   SEXUAL_ORIENTATIONS,
   type ProfileVisibility,
 } from '@milon-hobe/shared';
+import Link from 'next/link';
+import { PersonalityConsentPanel } from '@/components/assessment/personality-consent-panel';
 import { VisibilitySelector } from '@/components/visibility-selector';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
 
@@ -131,151 +133,167 @@ export default function PrivacySettingsPage() {
   }
 
   return (
-    <form onSubmit={handleSave} className="flex flex-col gap-6" noValidate>
-      <div>
-        <h2
-          className="text-xl font-semibold text-text-primary"
-          style={{ fontFamily: 'var(--font-display)' }}
-        >
-          Privacy &amp; Visibility
-        </h2>
-        <p className="text-sm text-text-secondary">
-          Gender identity and sexual orientation are strictly private and never appear on public
-          profiles.
-        </p>
-      </div>
-
-      <VisibilitySelector
-        value={visibility}
-        onChange={setVisibility}
-        disabled={!onboardingCompleted}
-      />
-      {!onboardingCompleted ? (
-        <p className="text-xs text-text-secondary">
-          Your profile remains HIDDEN until you complete onboarding.
-        </p>
-      ) : null}
-
-      <fieldset className="flex flex-col gap-2 rounded-xl border border-border-subtle bg-bg-secondary p-4 text-sm">
-        <legend className="px-1 text-xs font-medium text-text-secondary">
-          Public profile field toggles
-        </legend>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={showCountry}
-            onChange={(e) => setShowCountry(e.target.checked)}
-          />
-          Show country code
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={showBio} onChange={(e) => setShowBio(e.target.checked)} />
-          Show bio
-        </label>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={showInterests}
-            onChange={(e) => setShowInterests(e.target.checked)}
-          />
-          Show curated interests
-        </label>
-      </fieldset>
-
-      <fieldset className="flex flex-col gap-4 rounded-xl border border-border-subtle bg-bg-secondary p-4">
-        <legend className="px-1 text-xs font-medium text-text-secondary">
-          Private identity attributes (never shown publicly)
-        </legend>
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-          Gender identity
-          <select
-            value={genderIdentity}
-            onChange={(e) => setGenderIdentity(e.target.value)}
-            className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-sm font-normal"
+    <div className="flex flex-col gap-8">
+      <form onSubmit={handleSave} className="flex flex-col gap-6" noValidate>
+        <div>
+          <h2
+            className="text-xl font-semibold text-text-primary"
+            style={{ fontFamily: 'var(--font-display)' }}
           >
-            <option value="">Prefer to leave blank</option>
-            {GENDER_IDENTITIES.map((item) => (
-              <option key={item} value={item}>
-                {formatLabel(item)}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
-          Sexual orientation (separate optional attribute)
-          <select
-            value={sexualOrientation}
-            onChange={(e) => setSexualOrientation(e.target.value)}
-            className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-sm font-normal"
-          >
-            <option value="">Prefer to leave blank</option>
-            {SEXUAL_ORIENTATIONS.map((item) => (
-              <option key={item} value={item}>
-                {formatLabel(item)}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="flex flex-col gap-2 border-t border-border-subtle pt-3 text-sm">
-          <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
-              checked={matchingConsent}
-              onChange={(e) => setMatchingConsent(e.target.checked)}
-              className="mt-1"
-            />
-            <span>
-              I explicitly consent to optional use of my selected private attributes for future
-              matching.
-            </span>
-          </label>
-          <label className="flex items-center gap-2 pl-6 text-text-secondary">
-            <input
-              type="checkbox"
-              disabled={!matchingConsent}
-              checked={matchingConsent && useGenderForMatching}
-              onChange={(e) => setUseGenderForMatching(e.target.checked)}
-            />
-            Allow gender identity for future matching
-          </label>
-          <label className="flex items-center gap-2 pl-6 text-text-secondary">
-            <input
-              type="checkbox"
-              disabled={!matchingConsent}
-              checked={matchingConsent && useOrientationForMatching}
-              onChange={(e) => setUseOrientationForMatching(e.target.checked)}
-            />
-            Allow sexual orientation for future matching
-          </label>
+            Privacy &amp; Visibility
+          </h2>
+          <p className="text-sm text-text-secondary">
+            Gender identity and sexual orientation are strictly private and never appear on public
+            profiles.
+          </p>
         </div>
-      </fieldset>
 
-      {error ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-accent-pink bg-bg-secondary px-3 py-2 text-sm"
-        >
-          {error}
-        </p>
-      ) : null}
-      {status ? (
-        <p
-          role="status"
-          className="rounded-lg border border-border-subtle bg-bg-secondary px-3 py-2 text-sm"
-        >
-          {status}
-        </p>
-      ) : null}
+        <VisibilitySelector
+          value={visibility}
+          onChange={setVisibility}
+          disabled={!onboardingCompleted}
+        />
+        {!onboardingCompleted ? (
+          <p className="text-xs text-text-secondary">
+            Your profile remains HIDDEN until you complete onboarding.
+          </p>
+        ) : null}
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="w-fit rounded-lg bg-accent-violet-dark px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
-      >
-        {saving ? 'Saving...' : 'Save privacy controls'}
-      </button>
-    </form>
+        <fieldset className="flex flex-col gap-2 rounded-xl border border-border-subtle bg-bg-secondary p-4 text-sm">
+          <legend className="px-1 text-xs font-medium text-text-secondary">
+            Public profile field toggles
+          </legend>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={showCountry}
+              onChange={(e) => setShowCountry(e.target.checked)}
+            />
+            Show country code
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={showBio}
+              onChange={(e) => setShowBio(e.target.checked)}
+            />
+            Show bio
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={showInterests}
+              onChange={(e) => setShowInterests(e.target.checked)}
+            />
+            Show curated interests
+          </label>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-4 rounded-xl border border-border-subtle bg-bg-secondary p-4">
+          <legend className="px-1 text-xs font-medium text-text-secondary">
+            Private identity attributes (never shown publicly)
+          </legend>
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
+            Gender identity
+            <select
+              value={genderIdentity}
+              onChange={(e) => setGenderIdentity(e.target.value)}
+              className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-sm font-normal"
+            >
+              <option value="">Prefer to leave blank</option>
+              {GENDER_IDENTITIES.map((item) => (
+                <option key={item} value={item}>
+                  {formatLabel(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-text-primary">
+            Sexual orientation (separate optional attribute)
+            <select
+              value={sexualOrientation}
+              onChange={(e) => setSexualOrientation(e.target.value)}
+              className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-sm font-normal"
+            >
+              <option value="">Prefer to leave blank</option>
+              {SEXUAL_ORIENTATIONS.map((item) => (
+                <option key={item} value={item}>
+                  {formatLabel(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="flex flex-col gap-2 border-t border-border-subtle pt-3 text-sm">
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                checked={matchingConsent}
+                onChange={(e) => setMatchingConsent(e.target.checked)}
+                className="mt-1"
+              />
+              <span>
+                I explicitly consent to optional use of my selected private attributes for future
+                matching.
+              </span>
+            </label>
+            <label className="flex items-center gap-2 pl-6 text-text-secondary">
+              <input
+                type="checkbox"
+                disabled={!matchingConsent}
+                checked={matchingConsent && useGenderForMatching}
+                onChange={(e) => setUseGenderForMatching(e.target.checked)}
+              />
+              Allow gender identity for future matching
+            </label>
+            <label className="flex items-center gap-2 pl-6 text-text-secondary">
+              <input
+                type="checkbox"
+                disabled={!matchingConsent}
+                checked={matchingConsent && useOrientationForMatching}
+                onChange={(e) => setUseOrientationForMatching(e.target.checked)}
+              />
+              Allow sexual orientation for future matching
+            </label>
+          </div>
+        </fieldset>
+
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-lg border border-accent-pink bg-bg-secondary px-3 py-2 text-sm"
+          >
+            {error}
+          </p>
+        ) : null}
+        {status ? (
+          <p
+            role="status"
+            className="rounded-lg border border-border-subtle bg-bg-secondary px-3 py-2 text-sm"
+          >
+            {status}
+          </p>
+        ) : null}
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-fit rounded-lg bg-accent-violet-dark px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+        >
+          {saving ? 'Saving...' : 'Save privacy controls'}
+        </button>
+      </form>
+
+      <div className="border-t border-border-subtle pt-6 flex flex-col gap-4">
+        <PersonalityConsentPanel showAssessmentConsent showAiConsent compact />
+        <Link
+          href="/assessment"
+          className="inline-flex min-h-[44px] w-fit items-center justify-center rounded-lg border border-border-subtle bg-bg-secondary px-4 py-2 text-xs font-medium text-text-primary hover:bg-[#F5F2FD]"
+        >
+          Go to Personality Reflection
+        </Link>
+      </div>
+    </div>
   );
 }

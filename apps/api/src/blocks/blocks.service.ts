@@ -43,15 +43,67 @@ export class BlocksService {
       throw new BadRequestException('You cannot block yourself');
     }
 
+    const [minId, maxId] =
+      blockerUserId < target.userId
+        ? [blockerUserId, target.userId]
+        : [target.userId, blockerUserId];
+    const now = new Date();
+
     try {
-      const created = await this.prisma.userBlock.create({
-        data: {
-          blockerUserId,
-          blockedUserId: target.userId,
-        },
-        select: {
-          createdAt: true,
-        },
+      const created = await this.prisma.$transaction(async (tx) => {
+        // Canonical advisory lock (namespace 601) serializes block creation against
+        // concurrent exclusive connection invitations and acceptances.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${minId}, 601))`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${maxId}, 601))`;
+
+        const block = await tx.userBlock.create({
+          data: {
+            blockerUserId,
+            blockedUserId: target.userId,
+          },
+          select: {
+            createdAt: true,
+          },
+        });
+
+        // Safety-terminate any live PENDING/ACTIVE exclusive connection without leaking who blocked.
+        await tx.exclusiveConnection.updateMany({
+          where: {
+            userAId: minId,
+            userBId: maxId,
+            status: { in: ['PENDING', 'ACTIVE'] },
+          },
+          data: {
+            status: 'SAFETY_ENDED',
+            endedAt: now,
+            endedByUserId: null,
+          },
+        });
+
+        // Safety-cancel any live meeting requests & revoke active location shares for this pair.
+        await tx.meetingRequest.updateMany({
+          where: {
+            userAId: minId,
+            userBId: maxId,
+            status: { in: ['PENDING', 'ACCEPTED', 'SCHEDULED'] },
+          },
+          data: {
+            status: 'SAFETY_CANCELLED',
+            cancelledAt: now,
+          },
+        });
+        await tx.meetingLocationShare.updateMany({
+          where: {
+            OR: [
+              { ownerUserId: minId, recipientUserId: maxId },
+              { ownerUserId: maxId, recipientUserId: minId },
+            ],
+            revokedAt: null,
+          },
+          data: { revokedAt: now },
+        });
+
+        return block;
       });
 
       await this.audit.record({
@@ -70,6 +122,39 @@ export class BlocksService {
       };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        await this.prisma.exclusiveConnection.updateMany({
+          where: {
+            userAId: minId,
+            userBId: maxId,
+            status: { in: ['PENDING', 'ACTIVE'] },
+          },
+          data: {
+            status: 'SAFETY_ENDED',
+            endedAt: now,
+            endedByUserId: null,
+          },
+        });
+        await this.prisma.meetingRequest.updateMany({
+          where: {
+            userAId: minId,
+            userBId: maxId,
+            status: { in: ['PENDING', 'ACCEPTED', 'SCHEDULED'] },
+          },
+          data: {
+            status: 'SAFETY_CANCELLED',
+            cancelledAt: now,
+          },
+        });
+        await this.prisma.meetingLocationShare.updateMany({
+          where: {
+            OR: [
+              { ownerUserId: minId, recipientUserId: maxId },
+              { ownerUserId: maxId, recipientUserId: minId },
+            ],
+            revokedAt: null,
+          },
+          data: { revokedAt: now },
+        });
         const existing = await this.prisma.userBlock.findUnique({
           where: {
             blockerUserId_blockedUserId: {

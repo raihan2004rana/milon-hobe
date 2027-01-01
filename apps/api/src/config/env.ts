@@ -34,6 +34,30 @@ const EnvSchema = z.object({
     .transform((value) => (value === undefined ? true : value === 'true')),
   MATCH_WORKER_INTERVAL_MS: z.coerce.number().int().min(500).max(60_000).default(2_500),
   MATCH_WORKER_MAX_PAIRS_PER_CYCLE: z.coerce.number().int().min(1).max(50).default(20),
+  AI_INSIGHTS_ENABLED: BooleanStringSchema.default(false),
+  AI_MODERATION_ENABLED: BooleanStringSchema.default(false),
+  IDENTITY_VERIFICATION_ENABLED: BooleanStringSchema.default(false),
+  IDENTITY_VERIFICATION_PROVIDER: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9_-]{1,32}$/, 'must be a lowercase provider identifier')
+    .default('none'),
+  AGE_VERIFICATION_ENABLED: BooleanStringSchema.default(false),
+  LIVENESS_VERIFICATION_ENABLED: BooleanStringSchema.default(false),
+  LOCATION_SHARING_ENABLED: BooleanStringSchema.default(false),
+  EMERGENCY_NOTIFICATIONS_ENABLED: BooleanStringSchema.default(false),
+  VERIFICATION_WEBHOOK_SECRET: z.string().min(16).optional(),
+  VERIFICATION_TIMEOUT_MS: z.coerce.number().int().min(500).max(15_000).default(5_000),
+  AI_PROVIDER: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9_-]{1,32}$/, 'must be a lowercase provider identifier')
+    .default('none'),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(500).max(15_000).default(5_000),
+  AI_MAX_INPUT_CHARS: z.coerce.number().int().min(256).max(8_000).default(4_000),
+  AI_MAX_OUTPUT_CHARS: z.coerce.number().int().min(256).max(8_000).default(2_500),
   SESSION_COOKIE_NAME: z
     .string()
     .regex(/^[a-zA-Z0-9_-]{3,40}$/)

@@ -4,6 +4,8 @@ import { resolvePostLoginDestination, resolveSafeRedirectPath } from './safe-red
 describe('safe post-login navigation helpers', () => {
   it('accepts safe relative app routes and preserves query/hash', () => {
     expect(resolveSafeRedirectPath('/discover')).toBe('/discover');
+    expect(resolveSafeRedirectPath('/connections')).toBe('/connections');
+    expect(resolveSafeRedirectPath('/assessment')).toBe('/assessment');
     expect(resolveSafeRedirectPath('/discover#matching-history')).toBe(
       '/discover#matching-history',
     );

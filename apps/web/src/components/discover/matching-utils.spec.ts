@@ -173,6 +173,8 @@ describe('Discover matching utils', () => {
   it('builds only functional navigation routes', () => {
     expect(buildDiscoverNavItems(null)).toEqual([
       { href: '/discover', label: 'Discover' },
+      { href: '/connections', label: 'Connections' },
+      { href: '/assessment', label: 'Assessment' },
       { href: '/discover#matching-history', label: 'History' },
       { href: '/settings/preferences', label: 'Preferences' },
     ]);

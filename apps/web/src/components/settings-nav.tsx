@@ -8,6 +8,8 @@ const NAV_ITEMS = [
   { href: '/settings/preferences', label: 'Preferences' },
   { href: '/settings/privacy', label: 'Privacy' },
   { href: '/settings/security', label: 'Security' },
+  { href: '/settings/meeting-preferences', label: 'Meetings' },
+  { href: '/settings/emergency-contacts', label: 'Emergency' },
 ] as const;
 
 export function SettingsNav() {
@@ -25,7 +27,7 @@ export function SettingsNav() {
             key={item.href}
             href={item.href}
             aria-current={active ? 'page' : undefined}
-            className={`whitespace-nowrap rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors ${
+            className={`whitespace-nowrap rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
               active
                 ? 'border-accent-violet bg-bg-secondary text-text-primary'
                 : 'border-transparent text-text-secondary hover:bg-bg-secondary hover:text-text-primary'

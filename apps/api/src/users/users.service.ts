@@ -301,6 +301,37 @@ export class UsersService {
         where: { userId, revokedAt: null },
         data: { revokedAt: now },
       });
+      await tx.exclusiveConnection.updateMany({
+        where: {
+          OR: [{ userAId: userId }, { userBId: userId }],
+          status: { in: ['PENDING', 'ACTIVE'] },
+        },
+        data: {
+          status: 'SAFETY_ENDED',
+          endedAt: now,
+          endedByUserId: null,
+        },
+      });
+      await tx.meetingRequest.updateMany({
+        where: {
+          OR: [{ userAId: userId }, { userBId: userId }],
+          status: { in: ['PENDING', 'ACCEPTED', 'SCHEDULED'] },
+        },
+        data: {
+          status: 'SAFETY_CANCELLED',
+          cancelledAt: now,
+        },
+      });
+      await tx.meetingLocationShare.updateMany({
+        where: {
+          OR: [{ ownerUserId: userId }, { recipientUserId: userId }],
+          revokedAt: null,
+        },
+        data: { revokedAt: now },
+      });
+      await tx.emergencyContact.deleteMany({
+        where: { userId },
+      });
       await this.audit.record(
         {
           actorUserId: userId,

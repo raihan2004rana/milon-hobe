@@ -17,6 +17,8 @@ import {
   REMOVE_TICKET_IF_WAITING_LUA,
   RESERVE_PAIR_LUA,
   RESTORE_RESERVATION_LUA,
+  SCAN_QUEUE_WINDOW_LUA,
+  SET_WORKER_CURSOR_IF_OWNER_LUA,
 } from './matching-lua.scripts';
 import {
   assertValidUuid,
@@ -57,6 +59,21 @@ export interface PairReservation {
   enqueuedA: number;
   enqueuedB: number;
   leaseExpiresAt: number;
+}
+
+export interface QueueCandidateEntry {
+  userId: string;
+  score: string;
+}
+
+export interface WorkerCursorState extends QueueCandidateEntry {
+  anchorMid?: string;
+  anchorStart?: string;
+}
+
+export interface QueueCandidateWindow {
+  candidates: QueueCandidateEntry[];
+  reachedEnd: boolean;
 }
 
 export type ReservePairResult =
@@ -662,6 +679,84 @@ export class MatchingQueueService {
     }
     const bounded = Math.max(1, Math.min(limit, MATCH_QUEUE_CONFIG.reconcileBatchSize));
     return client.zrange(MatchingRedisKeys.queue(), 0, bounded - 1);
+  }
+
+  /**
+   * Reads a bounded FIFO candidate window starting strictly after the stored
+   * (score, member) cursor, without advancing the cursor until processing finishes.
+   */
+  async getWaitingCandidateWindow(
+    limit: number = MATCH_QUEUE_CONFIG.candidateWindowSize,
+  ): Promise<QueueCandidateWindow> {
+    const client = this.redis.getClient();
+    if (!client || this.redis.getStatus() !== 'ready') {
+      return { candidates: [], reachedEnd: true };
+    }
+    const bounded = Math.max(1, Math.min(limit, MATCH_QUEUE_CONFIG.reconcileBatchSize));
+    const raw = (await client.eval(
+      SCAN_QUEUE_WINDOW_LUA,
+      2,
+      MatchingRedisKeys.queue(),
+      MatchingRedisKeys.workerCursor(),
+      String(bounded),
+    )) as string[];
+
+    if (!Array.isArray(raw) || raw.length === 0) {
+      return { candidates: [], reachedEnd: true };
+    }
+
+    const reachedEnd = raw[0] !== '0';
+    const candidates: QueueCandidateEntry[] = [];
+    for (let i = 1; i + 1 < raw.length; i += 2) {
+      const userId = raw[i];
+      const score = raw[i + 1];
+      if (userId && score !== undefined) {
+        candidates.push({ userId, score });
+      }
+    }
+    return { candidates, reachedEnd };
+  }
+
+  /**
+   * Atomically updates or clears the worker scan cursor ONLY if caller still owns lockKey.
+   */
+  async commitWorkerCursor(
+    lockKey: string,
+    ownerToken: string,
+    nextCursor: WorkerCursorState | null,
+  ): Promise<boolean> {
+    const client = this.redis.getClient();
+    if (!client || this.redis.getStatus() !== 'ready') {
+      return false;
+    }
+    const res = nextCursor
+      ? await client.eval(
+          SET_WORKER_CURSOR_IF_OWNER_LUA,
+          2,
+          lockKey,
+          MatchingRedisKeys.workerCursor(),
+          ownerToken,
+          'SET',
+          nextCursor.score,
+          assertValidUuid(nextCursor.userId, 'userId'),
+          String(MATCH_QUEUE_CONFIG.workerCursorTtlSeconds),
+          nextCursor.anchorMid ? assertValidUuid(nextCursor.anchorMid, 'anchorMid') : '',
+          nextCursor.anchorStart ? assertValidUuid(nextCursor.anchorStart, 'anchorStart') : '',
+        )
+      : await client.eval(
+          SET_WORKER_CURSOR_IF_OWNER_LUA,
+          2,
+          lockKey,
+          MatchingRedisKeys.workerCursor(),
+          ownerToken,
+          'CLEAR',
+          '',
+          '',
+          '0',
+          '',
+          '',
+        );
+    return Number(res) === 1;
   }
 
   async setPairCooldown(userAId: string, userBId: string): Promise<void> {

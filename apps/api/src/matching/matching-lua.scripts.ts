@@ -281,3 +281,259 @@ else
   return 0
 end
 `;
+
+/**
+ * Atomically extends a distributed lock TTL ONLY if held by ownerToken.
+ *
+ * KEYS: [lockKey]
+ * ARGV: [ownerToken, ttlMs]
+ */
+export const RENEW_LOCK_IF_OWNER_LUA = `
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[2]))
+else
+  return 0
+end
+`;
+
+/**
+ * Reads a bounded FIFO window of candidates from the queue ZSET starting strictly
+ * after the stored (score, member) cursor, handling arbitrary-size equal-score groups,
+ * equal-score lexicographical ties, removed cursor members, empty queues, and wrap-around.
+ *
+ * Primary path: O(log N + limit) via ZRANK on lastMember.
+ * Fallback path (when lastMember was removed): O(log N + limit) via ZRANK on saved
+ * anchorMid / anchorStart, then bounded ZRANGEBYSCORE without EVER silently jumping
+ * past unprocessed equal-score members.
+ *
+ * Read-only on cursorKey: caller commits the next cursor ONLY after finishing the window.
+ *
+ * KEYS:
+ *   1: queueKey  (ZSET)
+ *   2: cursorKey (HASH: score, member, anchorMid, anchorStart)
+ *
+ * ARGV:
+ *   1: limit (positive integer)
+ *
+ * Returns flat array:
+ *   { reachedEnd ('1'|'0'), userId1, score1, userId2, score2, ... }
+ *   When the bounded fallback hits maxEqualSteps without passing lastMember, returns
+ *   { '0' } with zero entries (signalling caller NOT to jump past unvisited equal scores).
+ */
+export const SCAN_QUEUE_WINDOW_LUA = `
+local queueKey = KEYS[1]
+local cursorKey = KEYS[2]
+local limit = tonumber(ARGV[1])
+if not limit or limit < 1 then
+  return { '1' }
+end
+
+local lastScoreStr = redis.call('HGET', cursorKey, 'score')
+local lastMember = redis.call('HGET', cursorKey, 'member')
+local anchorMid = redis.call('HGET', cursorKey, 'anchorMid') or ''
+local anchorStart = redis.call('HGET', cursorKey, 'anchorStart') or ''
+
+local results = {}
+local count = 0
+
+local function appendEntry(member, scoreStr)
+  count = count + 1
+  results[#results + 1] = member
+  results[#results + 1] = scoreStr
+end
+
+local function packOutput(reachedEnd)
+  local out = { reachedEnd }
+  for i = 1, #results do
+    out[#out + 1] = results[i]
+  end
+  return out
+end
+
+local function readFromStart()
+  local raw = redis.call('ZRANGE', queueKey, 0, limit, 'WITHSCORES')
+  local total = #raw / 2
+  local take = total
+  local reachedEnd = '1'
+  if total > limit then
+    take = limit
+    reachedEnd = '0'
+  end
+  for i = 1, take * 2, 2 do
+    appendEntry(raw[i], raw[i + 1])
+  end
+  return packOutput(reachedEnd)
+end
+
+local function isStrictlyAfter(member, scoreStr, targetMember, targetScoreNum)
+  local s = tonumber(scoreStr)
+  if s > targetScoreNum then
+    return true
+  end
+  if s == targetScoreNum and member > targetMember then
+    return true
+  end
+  return false
+end
+
+local function readAfterRank(startRank, targetMember, targetScoreNum)
+  local foundExtra = false
+  local rank = startRank
+  local chunk = limit + 1
+  local maxChunks = 4
+  for _ = 1, maxChunks do
+    local raw = redis.call('ZRANGE', queueKey, rank, rank + chunk - 1, 'WITHSCORES')
+    local total = #raw / 2
+    if total == 0 then
+      break
+    end
+    for i = 1, total * 2, 2 do
+      local m = raw[i]
+      local sc = raw[i + 1]
+      if isStrictlyAfter(m, sc, targetMember, targetScoreNum) then
+        if count < limit then
+          appendEntry(m, sc)
+        else
+          foundExtra = true
+          break
+        end
+      end
+    end
+    if foundExtra or total < chunk then
+      break
+    end
+    rank = rank + total
+  end
+  return foundExtra
+end
+
+-- No cursor saved: start FIFO from oldest entry.
+if not lastScoreStr or not lastMember or lastMember == '' then
+  return readFromStart()
+end
+
+local lastScoreNum = tonumber(lastScoreStr)
+if not lastScoreNum then
+  return readFromStart()
+end
+
+-- Primary O(log N + limit) path: cursor member still exists in queue.
+local exactRank = redis.call('ZRANK', queueKey, lastMember)
+if exactRank ~= false then
+  local foundExtra = readAfterRank(exactRank + 1, lastMember, lastScoreNum)
+  if count == 0 then
+    return readFromStart()
+  end
+  return packOutput(foundExtra and '0' or '1')
+end
+
+-- Fallback 1: lastMember was removed; try saved anchorMid, then anchorStart (both O(log N)).
+local anchors = { anchorMid, anchorStart }
+for _, anchor in ipairs(anchors) do
+  if anchor and anchor ~= '' then
+    local aRank = redis.call('ZRANK', queueKey, anchor)
+    if aRank ~= false then
+      local foundExtra = readAfterRank(aRank + 1, lastMember, lastScoreNum)
+      if count == 0 then
+        return readFromStart()
+      end
+      return packOutput(foundExtra and '0' or '1')
+    end
+  end
+end
+
+-- Fallback 2: All saved anchors were removed simultaneously.
+-- Scan bounded equal-score chunks strictly WITHOUT jumping past unprocessed equal scores.
+local maxEqualSteps = 10
+local equalChunk = limit + 1
+local foundExtra = false
+local reachedEndOfEqual = false
+
+for step = 0, maxEqualSteps - 1 do
+  local eq = redis.call('ZRANGEBYSCORE', queueKey, lastScoreStr, lastScoreStr, 'LIMIT', step * equalChunk, equalChunk)
+  if #eq == 0 then
+    reachedEndOfEqual = true
+    break
+  end
+  for i = 1, #eq do
+    local member = eq[i]
+    if member > lastMember then
+      if count < limit then
+        appendEntry(member, lastScoreStr)
+      else
+        foundExtra = true
+        break
+      end
+    end
+  end
+  if foundExtra then
+    break
+  end
+  if #eq < equalChunk then
+    reachedEndOfEqual = true
+    break
+  end
+end
+
+-- If bounded scan exhausted maxEqualSteps without reaching end of equal-score group,
+-- NEVER skip forward into strictly greater scores (would permanently starve remaining ties).
+if count == 0 and not reachedEndOfEqual then
+  return readFromStart()
+end
+
+-- Fill remaining slots from strictly greater scores ONLY after equal-score group is exhausted.
+if count < limit and not foundExtra and reachedEndOfEqual then
+  local remaining = limit - count
+  local raw = redis.call('ZRANGEBYSCORE', queueKey, '(' .. lastScoreStr, '+inf', 'WITHSCORES', 'LIMIT', 0, remaining + 1)
+  local total = #raw / 2
+  local take = total
+  if total > remaining then
+    take = remaining
+    foundExtra = true
+  end
+  for i = 1, take * 2, 2 do
+    appendEntry(raw[i], raw[i + 1])
+  end
+end
+
+if count == 0 then
+  return readFromStart()
+end
+
+return packOutput(foundExtra and '0' or '1')
+`;
+
+/**
+ * Atomically updates or clears the worker scan cursor (plus fallback anchors)
+ * ONLY if caller still owns lockKey. Prevents a deposed worker from corrupting cursor state.
+ *
+ * KEYS:
+ *   1: lockKey   (STRING)
+ *   2: cursorKey (HASH)
+ *
+ * ARGV:
+ *   1: ownerToken
+ *   2: mode ('SET' | 'CLEAR')
+ *   3: score
+ *   4: member
+ *   5: ttlSeconds
+ *   6: anchorMid (optional fallback anchor inside window)
+ *   7: anchorStart (optional fallback anchor at start of window)
+ */
+export const SET_WORKER_CURSOR_IF_OWNER_LUA = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then
+  return 0
+end
+if ARGV[2] == 'CLEAR' then
+  redis.call('DEL', KEYS[2])
+  return 1
+end
+redis.call('HSET', KEYS[2],
+  'score', ARGV[3],
+  'member', ARGV[4],
+  'anchorMid', ARGV[6] or '',
+  'anchorStart', ARGV[7] or ''
+)
+redis.call('EXPIRE', KEYS[2], tonumber(ARGV[5]))
+return 1
+`;

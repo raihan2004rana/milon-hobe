@@ -118,6 +118,23 @@ export class MatchingSessionService {
       if (session.expiresAt <= now) {
         return { state: 'IDLE' };
       }
+      // Refresh WAITING heartbeat (throttled to 20s in DB; never extends 600s expiresAt).
+      // Cannot resurrect CANCELLED/EXPIRED sessions because refreshTicketHeartbeat verifies PG state.
+      try {
+        const stillWaiting = await this.queueService.refreshTicketHeartbeat(
+          userId,
+          session.id,
+          now,
+        );
+        if (!stillWaiting) {
+          return { state: 'IDLE' };
+        }
+      } catch (error) {
+        this.logger.warn(
+          'Heartbeat refresh skipped during status read; durable PG state preserved.',
+          error instanceof Error ? error.message : String(error),
+        );
+      }
       return {
         state: 'WAITING',
         sessionId: session.id,

@@ -72,6 +72,7 @@ function makeHarness(lockedRow: Record<string, unknown> | null = makeLockedRow()
 
   const queueService = {
     setPairCooldown: jest.fn().mockResolvedValue(undefined),
+    refreshTicketHeartbeat: jest.fn().mockResolvedValue(true),
   };
 
   const audit = {
@@ -94,9 +95,82 @@ function makeHarness(lockedRow: Record<string, unknown> | null = makeLockedRow()
 }
 
 describe('MatchingSessionService (unit)', () => {
-  it('returns IDLE when user has no active matching slot', async () => {
-    const { service } = makeHarness();
+  it('returns IDLE when user has no active matching slot without refreshing heartbeat', async () => {
+    const { service, queueService } = makeHarness();
     expect(await service.getStatus(USER_A)).toEqual({ state: 'IDLE' });
+    expect(queueService.refreshTicketHeartbeat).not.toHaveBeenCalled();
+  });
+
+  it('refreshes heartbeat for WAITING status and returns IDLE if session is no longer WAITING', async () => {
+    const { service, prisma, queueService } = makeHarness();
+    const future = new Date(Date.now() + 60_000);
+    prisma.userActiveMatchingSlot.findUnique.mockResolvedValueOnce({
+      session: {
+        id: SESSION_ID,
+        status: 'WAITING',
+        userAId: USER_A,
+        userBId: null,
+        userAAcceptedAt: null,
+        userBAcceptedAt: null,
+        expiresAt: future,
+      },
+    });
+    const waiting = await service.getStatus(USER_A);
+    expect(waiting.state).toBe('WAITING');
+    expect(queueService.refreshTicketHeartbeat).toHaveBeenCalledWith(
+      USER_A,
+      SESSION_ID,
+      expect.any(Date),
+    );
+
+    // Cancelled/expired race: refreshTicketHeartbeat returns false -> never resurrect, return IDLE
+    prisma.userActiveMatchingSlot.findUnique.mockResolvedValueOnce({
+      session: {
+        id: SESSION_ID,
+        status: 'WAITING',
+        userAId: USER_A,
+        userBId: null,
+        userAAcceptedAt: null,
+        userBAcceptedAt: null,
+        expiresAt: future,
+      },
+    });
+    queueService.refreshTicketHeartbeat.mockResolvedValueOnce(false);
+    expect(await service.getStatus(USER_A)).toEqual({ state: 'IDLE' });
+
+    // Redis blip during heartbeat refresh still returns WAITING safely
+    prisma.userActiveMatchingSlot.findUnique.mockResolvedValueOnce({
+      session: {
+        id: SESSION_ID,
+        status: 'WAITING',
+        userAId: USER_A,
+        userBId: null,
+        userAAcceptedAt: null,
+        userBAcceptedAt: null,
+        expiresAt: future,
+      },
+    });
+    queueService.refreshTicketHeartbeat.mockRejectedValueOnce(new Error('Redis down'));
+    expect((await service.getStatus(USER_A)).state).toBe('WAITING');
+  });
+
+  it('does not refresh heartbeat for MATCH_FOUND, ACCEPTED, or ACTIVE states', async () => {
+    for (const status of ['MATCH_FOUND', 'ACCEPTED', 'ACTIVE'] as const) {
+      const { service, prisma, queueService } = makeHarness();
+      prisma.userActiveMatchingSlot.findUnique.mockResolvedValueOnce({
+        session: {
+          id: SESSION_ID,
+          status,
+          userAId: USER_A,
+          userBId: USER_B,
+          userAAcceptedAt: status === 'MATCH_FOUND' ? null : new Date(),
+          userBAcceptedAt: status === 'ACTIVE' ? new Date() : null,
+          expiresAt: new Date(Date.now() + 30_000),
+        },
+      });
+      await service.getStatus(USER_A);
+      expect(queueService.refreshTicketHeartbeat).not.toHaveBeenCalled();
+    }
   });
 
   it('builds a strictly allowlisted peer card honoring show* flags without leaking private data', async () => {

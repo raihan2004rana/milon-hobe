@@ -11,6 +11,12 @@ export const MATCH_QUEUE_CONFIG = {
   reservationTerminalTtlSeconds: 300,
   reconcileIntervalMs: 15_000,
   sweeperLockTtlMs: 15_000,
+  workerLockTtlMs: 15_000,
+  workerCursorTtlSeconds: 300,
+  workerCycleBudgetMs: 10_000,
+  workerBackoffBaseMs: 1_000,
+  workerBackoffMaxMs: 30_000,
+  workerShutdownTimeoutMs: 5_000,
   heartbeatDbThrottleMs: 20_000,
   reconcileBatchSize: 100,
   candidateWindowSize: 50,
@@ -45,6 +51,8 @@ export const MatchingRedisKeys = {
   reservation: (claimId: string): string =>
     `${MATCHING_REDIS_NAMESPACE}:reservation:${assertValidUuid(claimId, 'claimId')}`,
   sweeperLock: (): string => `${MATCHING_REDIS_NAMESPACE}:lock:sweeper`,
+  workerLock: (): string => `${MATCHING_REDIS_NAMESPACE}:lock:worker`,
+  workerCursor: (): string => `${MATCHING_REDIS_NAMESPACE}:cursor:worker`,
   cooldown: (idA: string, idB: string): string => {
     const [minId, maxId] = canonicalPair(idA, idB);
     return `${MATCHING_REDIS_NAMESPACE}:cooldown:${minId}:${maxId}`;

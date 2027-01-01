@@ -2,6 +2,37 @@
 
 All notable changes to Milon Hobe are recorded in this file.
 
+## [0.4.0-step10-task5] — Phase 04 Step 10 Task 5: Equal-Score Cursor Fairness Hardening (2027-01-01)
+
+### Fixed
+
+- Eliminated equal-score permanent skip risk past `510` identical-score entries in `SCAN_QUEUE_WINDOW_LUA` by upgrading to an `O(log N + limit)` `ZRANK(lastMember)` primary path with saved `anchorMid` / `anchorStart` fallbacks (stored atomically via `SET_WORKER_CURSOR_IF_OWNER_LUA`) and a guarded bounded fallback that never jumps into strictly greater scores while equal-score entries remain.
+- Added 600-user identical-score regression test in `apps/api/test/matching-worker.integration.e2e-spec.ts` proving all 601 entries (600 original + concurrent newcomer) are visited with zero skips and zero duplicates even after removing cursor member `#549`.
+
+## [0.4.0-step10-task4] — Phase 04 Step 10 Task 4: Starvation-Resistant Rotating Queue Scan (2027-01-01)
+
+### Added
+
+- Atomic `(score, member)` rotating scan Lua scripts (`SCAN_QUEUE_WINDOW_LUA`, `SET_WORKER_CURSOR_IF_OWNER_LUA`) in `matching-lua.scripts.ts` and dedicated versioned Redis cursor key `mh:v1:match:cursor:worker` (`300s` TTL).
+- `MatchingQueueService.getWaitingCandidateWindow()` & owner-verified `commitWorkerCursor()` integrated into `MatchingWorkerService.runCycle()`, advancing/clearing the cursor strictly after clean window completion while preserving FIFO ordering, equal-score tie-breaking, and removed-member safety.
+- Real Redis 7 + PG17 fairness tests in `matching-worker.integration.e2e-spec.ts` verifying rotation past 50 incompatible users to match positions 51–52, equal-score ties, removed cursor members, concurrent enqueue/dequeue, empty-queue wrap/reset, and owner-only cursor updates.
+
+## [0.4.0-step10-task3] — Phase 04 Step 10 Task 3: Live Worker Integration & Concurrency Audit (2027-01-01)
+
+### Added
+
+- Real PostgreSQL 17 + Redis 7 E2E suite (`apps/api/test/matching-worker.integration.e2e-spec.ts`) covering automatic pairing, age/country/language/block/cooldown rejection, deterministic cancel-before-worker / cancel-after-CLAIMING / match-first / foreign-lease-loss scenarios, dual-instance worker lock coordination + concurrent sweeper safety, `WAITING` heartbeat DB/TTL refresh with `600s` deadline invariance, and live reproduction of oldest-50 FIFO window starvation.
+- Updated `docs/ARCHITECTURE.md` separating unit, live integration, and remaining fairness-cursor limitations.
+
+## [0.4.0-step10-task2] — Phase 04 Step 10 Task 2: Matching Worker Core & Heartbeat Fix (2027-01-01)
+
+### Added
+
+- `MatchingWorkerService` (`apps/api/src/matching/matching-worker.service.ts`) registered in `MatchingQueueModule` with chained timeout scheduling, `MATCH_WORKER_ENABLED` / `MATCH_WORKER_INTERVAL_MS` / `MATCH_WORKER_MAX_PAIRS_PER_CYCLE` env settings (always auto-disabled under `NODE_ENV=test`), single-flight protection, dedicated distributed lock (`mh:v1:match:lock:worker`) with atomic `RENEW_LOCK_IF_OWNER_LUA` lease renewal and `RELEASE_LOCK_IF_OWNER_LUA` release, `10s` cycle budget (`< 15s` lock TTL), exponential backoff, pre-fetched eligibility + in-memory mutual compatibility filtering, final `attemptReserveAndMatch()` validation, graceful `onModuleDestroy()` cycle draining, and non-PII `getHealthSnapshot()`.
+- `WAITING` heartbeat fix in `MatchingSessionService.getStatus()`: reuses `MatchingQueueService.refreshTicketHeartbeat()` (preserving `20s` DB throttle and `600s` max lifetime, never resurrecting cancelled/expired sessions, never refreshing non-`WAITING` states).
+- Unit tests (`matching-worker.service.spec.ts`, updated `matching-session.service.spec.ts`, and `env.spec.ts`).
+- Documented worker env defaults in `.env.example` and architecture notes in `docs/ARCHITECTURE.md`.
+
 ## [0.4.0-step9] — Phase 04 Step 9: Matching Queue HTTP API & UI Integration (2027-01-01)
 
 ### Added

@@ -10,6 +10,9 @@ describe('validateEnv', () => {
     expect(env.SESSION_TTL_DAYS).toBe(30);
     expect(env.SESSION_IDLE_DAYS).toBe(7);
     expect(env.MATCH_COOLDOWN_SECONDS).toBe(3600);
+    expect(env.MATCH_WORKER_ENABLED).toBe(true);
+    expect(env.MATCH_WORKER_INTERVAL_MS).toBe(2500);
+    expect(env.MATCH_WORKER_MAX_PAIRS_PER_CYCLE).toBe(20);
   });
 
   it('rejects invalid API_PORT', () => {
@@ -33,6 +36,13 @@ describe('validateEnv', () => {
     );
     expect(validateEnv({ REDIS_URL: 'redis://127.0.0.1:6380' }).REDIS_URL).toBe(
       'redis://127.0.0.1:6380',
+    );
+    expect(validateEnv({ MATCH_WORKER_ENABLED: 'false' }).MATCH_WORKER_ENABLED).toBe(false);
+    expect(() => validateEnv({ MATCH_WORKER_INTERVAL_MS: '100' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    expect(() => validateEnv({ MATCH_WORKER_MAX_PAIRS_PER_CYCLE: '0' })).toThrow(
+      /Invalid environment configuration/,
     );
   });
 

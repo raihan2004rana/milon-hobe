@@ -28,6 +28,12 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1).optional(),
   REDIS_URL: RedisUrlSchema.optional(),
   MATCH_COOLDOWN_SECONDS: z.coerce.number().int().min(60).max(604800).default(3600),
+  MATCH_WORKER_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => (value === undefined ? true : value === 'true')),
+  MATCH_WORKER_INTERVAL_MS: z.coerce.number().int().min(500).max(60_000).default(2_500),
+  MATCH_WORKER_MAX_PAIRS_PER_CYCLE: z.coerce.number().int().min(1).max(50).default(20),
   SESSION_COOKIE_NAME: z
     .string()
     .regex(/^[a-zA-Z0-9_-]{3,40}$/)

@@ -5,10 +5,11 @@ import { MatchingHistoryService } from './matching-history.service';
 import { MatchingPreferencesService } from './matching-preferences.service';
 import { MatchingQueueService } from './matching-queue.service';
 import { MatchingReconciliationService } from './matching-reconciliation.service';
+import { MatchingWorkerService } from './matching-worker.service';
 
 /**
- * Internal matching queue & services module (Phase 04 Step 6).
- * Exposes NO HTTP controllers/routes yet (matching APIs belong to Step 7).
+ * Internal matching queue, reconciliation, and worker services module.
+ * Exposes NO HTTP controllers/routes (HTTP endpoints live in MatchingModule).
  */
 @Module({
   imports: [BlocksModule],
@@ -18,6 +19,7 @@ import { MatchingReconciliationService } from './matching-reconciliation.service
     MatchingHistoryService,
     MatchingQueueService,
     MatchingReconciliationService,
+    MatchingWorkerService,
   ],
   exports: [
     MatchingPreferencesService,
@@ -25,6 +27,7 @@ import { MatchingReconciliationService } from './matching-reconciliation.service
     MatchingHistoryService,
     MatchingQueueService,
     MatchingReconciliationService,
+    MatchingWorkerService,
   ],
 })
 export class MatchingQueueModule {}

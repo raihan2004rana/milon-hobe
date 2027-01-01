@@ -14,6 +14,30 @@ import { ApiClientError } from '../../lib/api-client';
 
 export type DiscoverState = MatchingStatusResponse['state'];
 
+export interface WorkspaceFeedback {
+  kind: 'success' | 'error';
+  message: string;
+  /**
+   * Lifecycle state this success message belongs to. Automatically cleared when
+   * matching advances out of this state so obsolete banners never linger.
+   */
+  forState?: DiscoverState;
+}
+
+/**
+ * Returns whether transient feedback should be cleared on a matching state transition.
+ * Genuine error banners stay visible until dismissed/replaced by the next user action.
+ */
+export function shouldClearFeedbackOnTransition(
+  nextState: DiscoverState,
+  feedback: WorkspaceFeedback | null,
+): boolean {
+  if (!feedback || feedback.kind === 'error') {
+    return false;
+  }
+  return feedback.forState !== undefined && feedback.forState !== nextState;
+}
+
 export interface DiscoverNavItem {
   href: string;
   label: string;

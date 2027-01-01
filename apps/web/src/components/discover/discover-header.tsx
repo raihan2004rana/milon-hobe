@@ -15,8 +15,23 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
 
   const navItems = buildDiscoverNavItems(user?.handle);
+
+  useEffect(() => {
+    if (!mobileNavOpen) {
+      return;
+    }
+    function handleMobileEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMobileNavOpen(false);
+        mobileToggleRef.current?.focus();
+      }
+    }
+    document.addEventListener('keydown', handleMobileEscape);
+    return () => document.removeEventListener('keydown', handleMobileEscape);
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     if (!menuOpen) {
@@ -44,7 +59,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
     <header className="sticky top-0 z-20 border-b border-border-subtle bg-bg-primary/95 backdrop-blur">
       <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2.5">
+          <Link href="/" className="flex min-h-[44px] items-center gap-2.5">
             <span
               aria-hidden="true"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E7E1F8] bg-[#F5F2FD] text-accent-violet"
@@ -105,7 +120,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
                 onClick={() => setMenuOpen((prev) => !prev)}
-                className="flex items-center gap-2.5 rounded-full border border-border-subtle bg-bg-primary py-1 pl-1 pr-3 text-sm transition-colors hover:bg-bg-secondary"
+                className="flex min-h-[44px] items-center gap-2.5 rounded-full border border-border-subtle bg-bg-primary py-1 pl-1.5 pr-3 text-sm transition-colors hover:bg-bg-secondary"
               >
                 <span
                   aria-hidden="true"
@@ -150,7 +165,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
                         role="menuitem"
                         href={`/u/${encodeURIComponent(user.handle)}`}
                         onClick={() => setMenuOpen(false)}
-                        className="rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
+                        className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
                       >
                         Public profile
                       </Link>
@@ -159,7 +174,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
                       role="menuitem"
                       href="/settings/profile"
                       onClick={() => setMenuOpen(false)}
-                      className="rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
+                      className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
                     >
                       Profile settings
                     </Link>
@@ -167,7 +182,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
                       role="menuitem"
                       href="/settings/preferences"
                       onClick={() => setMenuOpen(false)}
-                      className="rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
+                      className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
                     >
                       Matching preferences
                     </Link>
@@ -175,7 +190,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
                       role="menuitem"
                       href="/settings/privacy"
                       onClick={() => setMenuOpen(false)}
-                      className="rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
+                      className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
                     >
                       Privacy settings
                     </Link>
@@ -189,7 +204,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
                         setMenuOpen(false);
                         onSignOut();
                       }}
-                      className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-[#8F3764] hover:bg-[#FDF4F8] disabled:opacity-60"
+                      className="flex min-h-[44px] w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium text-[#8F3764] hover:bg-[#FDF4F8] disabled:opacity-60"
                     >
                       {signingOut ? 'Signing out...' : 'Sign out'}
                     </button>
@@ -200,11 +215,13 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
           ) : null}
 
           <button
+            ref={mobileToggleRef}
             type="button"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
+            aria-controls="discover-mobile-nav"
             onClick={() => setMobileNavOpen((prev) => !prev)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-bg-primary text-text-primary hover:bg-bg-secondary md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-border-subtle bg-bg-primary text-text-primary hover:bg-bg-secondary md:hidden"
           >
             <svg
               width="18"
@@ -229,6 +246,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
 
       {mobileNavOpen ? (
         <nav
+          id="discover-mobile-nav"
           aria-label="Mobile navigation"
           className="border-t border-border-subtle bg-bg-primary px-4 py-3 md:hidden"
         >
@@ -241,7 +259,7 @@ export function DiscoverHeader({ user, signingOut, onSignOut }: DiscoverHeaderPr
                   href={item.href}
                   aria-current={isDiscover ? 'page' : undefined}
                   onClick={() => setMobileNavOpen(false)}
-                  className={`rounded-lg px-3 py-2.5 text-sm font-medium ${
+                  className={`flex min-h-[44px] items-center rounded-lg px-3 py-2.5 text-sm font-medium ${
                     isDiscover
                       ? 'bg-[#F5F2FD] text-[#5B41B4]'
                       : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'

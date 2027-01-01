@@ -1,16 +1,30 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState, type FormEvent } from 'react';
 import { LoginRequestSchema, type AuthSummaryResponse } from '@milon-hobe/shared';
 import { AuthShell } from '@/components/auth-shell';
 import { ApiClientError, apiRequest } from '@/lib/api-client';
+import { resolvePostLoginDestination, type PostLoginDestination } from '@/lib/safe-redirect';
 
-export default function LoginPage() {
+interface OnboardingCheckResponse {
+  onboardingCompletedAt: string | null;
+}
+
+function LoginFormContent() {
+  const searchParams = useSearchParams();
+  const nextParam = searchParams.get('next');
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [signedInUser, setSignedInUser] = useState<AuthSummaryResponse | null>(null);
+  const [destination, setDestination] = useState<PostLoginDestination>({
+    href: '/onboarding',
+    label: 'Continue onboarding',
+    isOnboardingRequired: true,
+  });
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -29,6 +43,17 @@ export default function LoginPage() {
         method: 'POST',
         body: JSON.stringify(parsed.data),
       });
+
+      // Check onboarding state from the authenticated API so incomplete users never bypass onboarding.
+      let onboardingCompleted = false;
+      try {
+        const onboarding = await apiRequest<OnboardingCheckResponse>('/users/me/onboarding');
+        onboardingCompleted = onboarding.onboardingCompletedAt !== null;
+      } catch {
+        onboardingCompleted = false;
+      }
+
+      setDestination(resolvePostLoginDestination(onboardingCompleted, nextParam));
       setSignedInUser(user);
       setPassword('');
     } catch (err) {
@@ -60,16 +85,16 @@ export default function LoginPage() {
           <p className="mt-1 text-text-secondary">
             Your session cookie is active and protected with HttpOnly + CSRF verification.
           </p>
-          <div className="mt-3 flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-wrap gap-3">
             <Link
-              href="/onboarding"
-              className="rounded-lg bg-accent-violet-dark px-3.5 py-1.5 text-xs font-medium text-white"
+              href={destination.href}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent-violet-dark px-4 py-2 text-xs font-medium text-white transition-opacity hover:opacity-95"
             >
-              Continue onboarding
+              {destination.label}
             </Link>
             <Link
               href="/settings/profile"
-              className="rounded-lg border border-border-subtle bg-bg-primary px-3.5 py-1.5 text-xs font-medium text-text-primary"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-subtle bg-bg-primary px-4 py-2 text-xs font-medium text-text-primary hover:bg-bg-secondary"
             >
               Open settings
             </Link>
@@ -88,7 +113,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-sm text-text-primary"
+              className="min-h-[44px] rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-sm text-text-primary"
             />
           </div>
 
@@ -111,7 +136,7 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-sm text-text-primary"
+              className="min-h-[44px] rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-sm text-text-primary"
             />
           </div>
 
@@ -127,12 +152,28 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="mt-1 rounded-lg bg-accent-violet-dark px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+            className="mt-1 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent-violet-dark px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:opacity-60"
           >
             {submitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
       )}
     </AuthShell>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <AuthShell title="Welcome back" subtitle="Sign in securely with your Milon Hobe account.">
+          <div className="py-6 text-center text-sm text-text-secondary">
+            Loading sign-in form...
+          </div>
+        </AuthShell>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   );
 }

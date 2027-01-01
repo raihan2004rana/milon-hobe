@@ -22,7 +22,9 @@ import {
   parseJoinQueueResponse,
   parseMatchingHistory,
   parseMatchingStatus,
+  shouldClearFeedbackOnTransition,
   shouldPollMatchingStatus,
+  type WorkspaceFeedback,
 } from './matching-utils';
 import { PeerProfileCard } from './peer-profile-card';
 
@@ -37,9 +39,7 @@ export function MatchingWorkspace() {
 
   const [status, setStatus] = useState<MatchingStatusResponse>({ state: 'IDLE' });
   const [statusError, setStatusError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(
-    null,
-  );
+  const [feedback, setFeedback] = useState<WorkspaceFeedback | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [activeMutation, setActiveMutation] = useState<MutationAction>(null);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
@@ -109,6 +109,7 @@ export function MatchingWorkspace() {
       }
       setStatus(parsed);
       setStatusError(null);
+      setFeedback((prev) => (shouldClearFeedbackOnTransition(parsed.state, prev) ? null : prev));
       if (parsed.state !== 'WAITING') {
         setConfirmCancelOpen(false);
       }
@@ -251,6 +252,7 @@ export function MatchingWorkspace() {
       setFeedback({
         kind: 'success',
         message: 'You are now in the matching queue. Searching for a compatible match.',
+        forState: joined.status,
       });
       await fetchStatus(false);
     } catch (error) {
@@ -293,6 +295,7 @@ export function MatchingWorkspace() {
         message: result.cancelled
           ? 'Matching cancelled. You are no longer in the queue.'
           : 'Your queue state has changed. Status has been refreshed.',
+        forState: 'IDLE',
       });
       await fetchStatus(false);
     } catch (error) {
@@ -339,11 +342,13 @@ export function MatchingWorkspace() {
               result.status === 'ACTIVE'
                 ? 'Both of you accepted. Your connection is now active.'
                 : 'You accepted this match. Waiting for the other person to accept.',
+            forState: result.status === 'ACTIVE' ? 'ACTIVE' : 'ACCEPTED',
           });
         } else if (action === 'skip') {
           setFeedback({
             kind: 'success',
             message: 'Match skipped. Both slots have been released.',
+            forState: 'IDLE',
           });
           await fetchHistory(null);
         } else {
@@ -351,6 +356,7 @@ export function MatchingWorkspace() {
           setFeedback({
             kind: 'success',
             message: 'Disconnected from this session.',
+            forState: 'IDLE',
           });
           await fetchHistory(null);
         }
@@ -384,10 +390,17 @@ export function MatchingWorkspace() {
       // Clear local UI state regardless so user isn't stuck.
     } finally {
       if (mountedRef.current) {
+        statusSeqRef.current += 1;
         setUser(null);
         setAuthRequired(true);
         setStatus({ state: 'IDLE' });
+        setStatusError(null);
+        setFeedback(null);
+        setConfirmCancelOpen(false);
+        setConfirmDisconnectOpen(false);
         setHistoryItems([]);
+        setHistoryCursor(null);
+        setHistoryError(null);
         setSigningOut(false);
       }
     }
@@ -431,7 +444,7 @@ export function MatchingWorkspace() {
               type="button"
               onClick={() => void fetchStatus(true)}
               disabled={refreshing || activeMutation !== null}
-              className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-border-subtle bg-bg-primary px-3.5 py-2 text-xs font-medium text-text-primary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] w-fit items-center gap-1.5 rounded-lg border border-border-subtle bg-bg-primary px-3.5 py-2 text-xs font-medium text-text-primary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
             >
               <svg
                 width="13"
@@ -475,7 +488,7 @@ export function MatchingWorkspace() {
             <button
               type="button"
               onClick={() => void fetchStatus(true)}
-              className="w-fit rounded-lg border border-[#E5B3CB] bg-bg-primary px-3 py-1.5 text-xs font-medium text-[#8F3764] hover:bg-bg-secondary"
+              className="inline-flex min-h-[44px] w-fit items-center justify-center rounded-lg border border-[#E5B3CB] bg-bg-primary px-3 py-1.5 text-xs font-medium text-[#8F3764] hover:bg-bg-secondary"
             >
               Retry
             </button>
@@ -483,7 +496,6 @@ export function MatchingWorkspace() {
         ) : null}
 
         <section
-          aria-live="polite"
           aria-label="Matching workspace"
           className="rounded-2xl border border-border-subtle bg-bg-primary p-5 shadow-[0_2px_16px_rgba(36,35,51,0.04)] sm:p-8"
         >
@@ -527,13 +539,13 @@ export function MatchingWorkspace() {
               <div className="flex flex-wrap justify-center gap-3 pt-2">
                 <Link
                   href="/login"
-                  className="rounded-lg bg-accent-violet-dark px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent-violet-dark px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/register"
-                  className="rounded-lg border border-border-subtle bg-bg-secondary px-5 py-2.5 text-sm font-medium text-text-primary hover:bg-bg-primary"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-subtle bg-bg-secondary px-5 py-2.5 text-sm font-medium text-text-primary hover:bg-bg-primary"
                 >
                   Create account
                 </Link>
@@ -585,19 +597,19 @@ export function MatchingWorkspace() {
                       type="button"
                       disabled={activeMutation !== null}
                       onClick={() => void handleJoinQueue()}
-                      className="rounded-lg bg-accent-violet-dark px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent-violet-dark px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {activeMutation === 'join' ? 'Starting...' : 'Start matching'}
                     </button>
                     <Link
                       href="/settings/preferences"
-                      className="rounded-lg border border-border-subtle bg-bg-primary px-4 py-2.5 text-sm font-medium text-text-primary hover:bg-bg-secondary"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-subtle bg-bg-primary px-4 py-2.5 text-sm font-medium text-text-primary hover:bg-bg-secondary"
                     >
                       Manage preferences
                     </Link>
                     <Link
                       href="/settings/privacy"
-                      className="rounded-lg border border-border-subtle bg-bg-primary px-4 py-2.5 text-sm font-medium text-text-primary hover:bg-bg-secondary"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-subtle bg-bg-primary px-4 py-2.5 text-sm font-medium text-text-primary hover:bg-bg-secondary"
                     >
                       Privacy settings
                     </Link>
@@ -669,7 +681,7 @@ export function MatchingWorkspace() {
                           type="button"
                           disabled={activeMutation !== null}
                           onClick={() => setConfirmCancelOpen(false)}
-                          className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-xs font-medium text-text-primary hover:bg-bg-secondary"
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-xs font-medium text-text-primary hover:bg-bg-secondary"
                         >
                           Keep waiting
                         </button>
@@ -677,7 +689,7 @@ export function MatchingWorkspace() {
                           type="button"
                           disabled={activeMutation !== null}
                           onClick={() => void handleCancelQueue()}
-                          className="rounded-lg bg-[#A13B6C] px-3 py-2 text-xs font-medium text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#A13B6C] px-3 py-2 text-xs font-medium text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {activeMutation === 'cancel' ? 'Cancelling...' : 'Confirm cancel'}
                         </button>
@@ -688,7 +700,7 @@ export function MatchingWorkspace() {
                       type="button"
                       disabled={activeMutation !== null}
                       onClick={() => setConfirmCancelOpen(true)}
-                      className="rounded-lg border border-border-subtle bg-bg-primary px-5 py-2.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-subtle bg-bg-primary px-5 py-2.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       Cancel matching
                     </button>
@@ -730,7 +742,7 @@ export function MatchingWorkspace() {
                         type="button"
                         disabled={activeMutation !== null}
                         onClick={() => void handleLifecycleAction('skip')}
-                        className="rounded-lg border border-border-subtle bg-bg-primary px-5 py-2.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-subtle bg-bg-primary px-5 py-2.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {activeMutation === 'skip' ? 'Skipping...' : 'Skip'}
                       </button>
@@ -738,7 +750,7 @@ export function MatchingWorkspace() {
                         type="button"
                         disabled={activeMutation !== null}
                         onClick={() => void handleLifecycleAction('accept')}
-                        className="rounded-lg bg-accent-violet-dark px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent-violet-dark px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {activeMutation === 'accept' ? 'Accepting...' : 'Accept match'}
                       </button>
@@ -769,7 +781,7 @@ export function MatchingWorkspace() {
                       type="button"
                       disabled={activeMutation !== null}
                       onClick={() => void handleLifecycleAction('skip')}
-                      className="rounded-lg border border-border-subtle bg-bg-primary px-5 py-2.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-subtle bg-bg-primary px-5 py-2.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {activeMutation === 'skip' ? 'Skipping...' : 'Skip'}
                     </button>
@@ -778,7 +790,7 @@ export function MatchingWorkspace() {
                         type="button"
                         disabled={activeMutation !== null}
                         onClick={() => void handleLifecycleAction('accept')}
-                        className="rounded-lg bg-accent-violet-dark px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent-violet-dark px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {activeMutation === 'accept' ? 'Accepting...' : 'Accept match'}
                       </button>
@@ -828,7 +840,7 @@ export function MatchingWorkspace() {
                           type="button"
                           disabled={activeMutation !== null}
                           onClick={() => setConfirmDisconnectOpen(false)}
-                          className="rounded-lg border border-border-subtle bg-bg-primary px-3.5 py-2 text-xs font-medium text-text-primary hover:bg-bg-secondary"
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-subtle bg-bg-primary px-3.5 py-2 text-xs font-medium text-text-primary hover:bg-bg-secondary"
                         >
                           Keep connection
                         </button>
@@ -836,7 +848,7 @@ export function MatchingWorkspace() {
                           type="button"
                           disabled={activeMutation !== null}
                           onClick={() => void handleLifecycleAction('disconnect')}
-                          className="rounded-lg bg-[#A13B6C] px-3.5 py-2 text-xs font-medium text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#A13B6C] px-3.5 py-2 text-xs font-medium text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {activeMutation === 'disconnect'
                             ? 'Disconnecting...'
@@ -850,7 +862,7 @@ export function MatchingWorkspace() {
                         type="button"
                         disabled={activeMutation !== null}
                         onClick={() => setConfirmDisconnectOpen(true)}
-                        className="rounded-lg border border-[#F2C8DC] bg-bg-primary px-5 py-2.5 text-sm font-medium text-[#8F3764] transition-colors hover:bg-[#FDF4F8] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#F2C8DC] bg-bg-primary px-5 py-2.5 text-sm font-medium text-[#8F3764] transition-colors hover:bg-[#FDF4F8] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Disconnect
                       </button>

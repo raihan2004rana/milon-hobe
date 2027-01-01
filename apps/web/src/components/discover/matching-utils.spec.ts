@@ -13,6 +13,7 @@ import {
   parseMatchingHistory,
   parseMatchingStatus,
   pickSafePeerCard,
+  shouldClearFeedbackOnTransition,
   shouldPollMatchingStatus,
 } from './matching-utils';
 
@@ -179,5 +180,45 @@ describe('Discover matching utils', () => {
       href: '/u/raihan_dev',
       label: 'My profile',
     });
+  });
+
+  it('clears state-scoped success feedback on state transitions while keeping errors visible', () => {
+    // Queue banner clears once MATCH_FOUND arrives
+    expect(
+      shouldClearFeedbackOnTransition('MATCH_FOUND', {
+        kind: 'success',
+        message: 'You are now in the matching queue. Searching for a compatible match.',
+        forState: 'WAITING',
+      }),
+    ).toBe(true);
+
+    // Waiting-for-peer acceptance banner clears once ACTIVE arrives
+    expect(
+      shouldClearFeedbackOnTransition('ACTIVE', {
+        kind: 'success',
+        message: 'You accepted this match. Waiting for the other person to accept.',
+        forState: 'ACCEPTED',
+      }),
+    ).toBe(true);
+
+    // Disconnect banner stays visible while in IDLE, clears when re-entering WAITING
+    const discFeedback = {
+      kind: 'success' as const,
+      message: 'Disconnected from this session.',
+      forState: 'IDLE' as const,
+    };
+    expect(shouldClearFeedbackOnTransition('IDLE', discFeedback)).toBe(false);
+    expect(shouldClearFeedbackOnTransition('WAITING', discFeedback)).toBe(true);
+
+    // Genuine error banners NEVER auto-clear during background polling transitions
+    expect(
+      shouldClearFeedbackOnTransition('WAITING', {
+        kind: 'error',
+        message: 'Too many requests. Please wait a moment and try again.',
+      }),
+    ).toBe(false);
+
+    // Null feedback never triggers a clear
+    expect(shouldClearFeedbackOnTransition('MATCH_FOUND', null)).toBe(false);
   });
 });

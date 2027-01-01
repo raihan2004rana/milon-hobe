@@ -87,7 +87,7 @@ export function MatchingHistorySection({
           <button
             type="button"
             onClick={onRetry}
-            className="w-fit rounded-lg border border-[#E5B3CB] bg-bg-primary px-3 py-1.5 text-xs font-medium text-[#8F3764] hover:bg-bg-secondary"
+            className="inline-flex min-h-[44px] w-fit items-center justify-center rounded-lg border border-[#E5B3CB] bg-bg-primary px-3 py-1.5 text-xs font-medium text-[#8F3764] hover:bg-bg-secondary"
           >
             Retry
           </button>
@@ -178,7 +178,7 @@ export function MatchingHistorySection({
                 type="button"
                 onClick={onLoadMore}
                 disabled={loadingMore}
-                className="rounded-lg border border-border-subtle bg-bg-secondary px-4 py-2 text-xs font-medium text-text-primary transition-colors hover:bg-bg-primary disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border-subtle bg-bg-secondary px-4 py-2 text-xs font-medium text-text-primary transition-colors hover:bg-bg-primary disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loadingMore ? 'Loading more...' : 'Load more history'}
               </button>

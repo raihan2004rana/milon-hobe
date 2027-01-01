@@ -2,6 +2,16 @@
 
 All notable changes to Milon Hobe are recorded in this file.
 
+## [0.4.0-step9] — Phase 04 Step 9: Matching Queue HTTP API & UI Integration (2027-01-01)
+
+### Added
+
+- `POST /api/v1/matching/queue` (`10/min`, Session + CSRF, strict empty `{}` or omitted body rejecting client-supplied `userId`) wired to existing `MatchingQueueService.enqueueUser()`.
+- `DELETE /api/v1/matching/queue` (`15/min`, Session + CSRF) wired to existing `MatchingQueueService.dequeueUser()`, safely cancelling only `WAITING` sessions without affecting `MATCH_FOUND`, `ACCEPTED`, or `ACTIVE` matches.
+- Discover UI integration: functional `Start matching` button (`IDLE`), `Cancel matching` with inline confirmation (`WAITING`), strict response validation (`parseJoinQueueResponse`, `parseCancelQueueResponse`), stale-poll invalidation on mutations, and `403` eligibility reason messaging.
+- Backend unit tests (`matching.controller.spec.ts`, expanded `matching-queue.service.spec.ts`), real PG/Redis queue API E2E suite (`matching-queue-api.integration.e2e-spec.ts`), and updated frontend utility tests (`matching-utils.spec.ts`).
+- Updated `docs/API_DOCUMENTATION.md`.
+
 ## [0.4.0-step8] — Phase 04 Step 8: Discover Frontend UI & Integration (2026-12-31)
 
 ### Added

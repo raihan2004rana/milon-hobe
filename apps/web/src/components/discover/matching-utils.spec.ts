@@ -8,6 +8,8 @@ import {
   getPeerInitials,
   getPollIntervalMs,
   isLatestRequestSequence,
+  parseCancelQueueResponse,
+  parseJoinQueueResponse,
   parseMatchingHistory,
   parseMatchingStatus,
   pickSafePeerCard,
@@ -116,9 +118,46 @@ describe('Discover matching utils', () => {
     expect(isLatestRequestSequence(4, 5)).toBe(false);
   });
 
-  it('maps HTTP errors into safe user-facing messages', () => {
+  it('validates join and cancel queue responses strictly', () => {
+    expect(
+      parseJoinQueueResponse({
+        sessionId: SAMPLE_SESSION_ID,
+        status: 'WAITING',
+        expiresAt: SAMPLE_ISO,
+      }),
+    ).toEqual({
+      sessionId: SAMPLE_SESSION_ID,
+      status: 'WAITING',
+      expiresAt: SAMPLE_ISO,
+    });
+    expect(() =>
+      parseJoinQueueResponse({
+        sessionId: SAMPLE_SESSION_ID,
+        status: 'SKIPPED',
+        expiresAt: SAMPLE_ISO,
+      }),
+    ).toThrow();
+    expect(parseCancelQueueResponse({ cancelled: true, sessionId: SAMPLE_SESSION_ID })).toEqual({
+      cancelled: true,
+      sessionId: SAMPLE_SESSION_ID,
+    });
+    expect(parseCancelQueueResponse({ cancelled: false })).toEqual({ cancelled: false });
+    expect(() => parseCancelQueueResponse({ cancelled: 'yes' })).toThrow();
+  });
+
+  it('maps HTTP errors including 403 eligibility reasons into safe user-facing messages', () => {
     expect(describeApiError(new ApiClientError(401, 'raw'))).toContain('sign in again');
     expect(describeApiError(new ApiClientError(403, 'raw'))).toContain('Security verification');
+    expect(
+      describeApiError(
+        new ApiClientError(403, 'User is not eligible for matching: RANDOM_MATCHING_DISABLED'),
+      ),
+    ).toContain('Enable it in Preferences');
+    expect(
+      describeApiError(
+        new ApiClientError(403, 'User is not eligible for matching: REQUIRED_CONSENT_MISSING'),
+      ),
+    ).toContain('consents');
     expect(describeApiError(new ApiClientError(404, 'raw'))).toContain('no longer available');
     expect(describeApiError(new ApiClientError(409, 'Matching proposal has expired'))).toBe(
       'Matching proposal has expired',

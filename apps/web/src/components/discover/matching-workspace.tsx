@@ -18,13 +18,15 @@ import {
   formatRemainingSeconds,
   getPollIntervalMs,
   isLatestRequestSequence,
+  parseCancelQueueResponse,
+  parseJoinQueueResponse,
   parseMatchingHistory,
   parseMatchingStatus,
   shouldPollMatchingStatus,
 } from './matching-utils';
 import { PeerProfileCard } from './peer-profile-card';
 
-type MutationAction = 'accept' | 'skip' | 'disconnect' | null;
+type MutationAction = 'join' | 'cancel' | 'accept' | 'skip' | 'disconnect' | null;
 
 const HISTORY_PAGE_SIZE = 10;
 
@@ -40,6 +42,7 @@ export function MatchingWorkspace() {
   );
   const [refreshing, setRefreshing] = useState(false);
   const [activeMutation, setActiveMutation] = useState<MutationAction>(null);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [confirmDisconnectOpen, setConfirmDisconnectOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -106,6 +109,9 @@ export function MatchingWorkspace() {
       }
       setStatus(parsed);
       setStatusError(null);
+      if (parsed.state !== 'WAITING') {
+        setConfirmCancelOpen(false);
+      }
       if (parsed.state !== 'ACTIVE') {
         setConfirmDisconnectOpen(false);
       }
@@ -217,11 +223,102 @@ export function MatchingWorkspace() {
     return () => window.clearInterval(timer);
   }, [authRequired, fetchStatus, initialLoading, isTabVisible, status.state]);
 
+  const handleJoinQueue = useCallback(async () => {
+    if (status.state !== 'IDLE' || activeMutation !== null) {
+      return;
+    }
+    // Invalidate any older in-flight poll so stale responses cannot overwrite this action.
+    statusSeqRef.current += 1;
+    setActiveMutation('join');
+    setFeedback(null);
+
+    try {
+      const raw = await apiRequest<unknown>('/matching/queue', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      const joined = parseJoinQueueResponse(raw);
+      if (!mountedRef.current) {
+        return;
+      }
+      setStatus({
+        state: joined.status,
+        sessionId: joined.sessionId,
+        expiresAt: joined.expiresAt,
+        selfAccepted: false,
+        peerAccepted: false,
+      });
+      setFeedback({
+        kind: 'success',
+        message: 'You are now in the matching queue. Searching for a compatible match.',
+      });
+      await fetchStatus(false);
+    } catch (error) {
+      if (!mountedRef.current) {
+        return;
+      }
+      if (error instanceof ApiClientError && error.statusCode === 401) {
+        setAuthRequired(true);
+        setUser(null);
+        return;
+      }
+      setFeedback({ kind: 'error', message: describeApiError(error) });
+      await fetchStatus(false);
+    } finally {
+      if (mountedRef.current) {
+        setActiveMutation(null);
+      }
+    }
+  }, [activeMutation, fetchStatus, status.state]);
+
+  const handleCancelQueue = useCallback(async () => {
+    if (status.state !== 'WAITING' || activeMutation !== null) {
+      return;
+    }
+    statusSeqRef.current += 1;
+    setActiveMutation('cancel');
+    setFeedback(null);
+
+    try {
+      const raw = await apiRequest<unknown>('/matching/queue', {
+        method: 'DELETE',
+      });
+      const result = parseCancelQueueResponse(raw);
+      if (!mountedRef.current) {
+        return;
+      }
+      setConfirmCancelOpen(false);
+      setFeedback({
+        kind: 'success',
+        message: result.cancelled
+          ? 'Matching cancelled. You are no longer in the queue.'
+          : 'Your queue state has changed. Status has been refreshed.',
+      });
+      await fetchStatus(false);
+    } catch (error) {
+      if (!mountedRef.current) {
+        return;
+      }
+      if (error instanceof ApiClientError && error.statusCode === 401) {
+        setAuthRequired(true);
+        setUser(null);
+        return;
+      }
+      setFeedback({ kind: 'error', message: describeApiError(error) });
+      await fetchStatus(false);
+    } finally {
+      if (mountedRef.current) {
+        setActiveMutation(null);
+      }
+    }
+  }, [activeMutation, fetchStatus, status.state]);
+
   const handleLifecycleAction = useCallback(
-    async (action: Exclude<MutationAction, null>) => {
+    async (action: 'accept' | 'skip' | 'disconnect') => {
       if (status.state === 'IDLE' || activeMutation !== null) {
         return;
       }
+      statusSeqRef.current += 1;
       setActiveMutation(action);
       setFeedback(null);
 
@@ -477,21 +574,24 @@ export function MatchingWorkspace() {
                       No active matching session
                     </h2>
                     <p className="mt-2 text-sm leading-relaxed text-text-secondary">
-                      You are not currently queued or matched. Keep your discovery preferences up to
-                      date so you are ready when queue entry is enabled.
+                      Start random matching whenever you are ready. Random matching requires an
+                      active verified 18+ account, completed onboarding, required consents, and
+                      random matching enabled in Preferences.
                     </p>
                   </div>
 
-                  <div className="max-w-lg rounded-xl border border-border-subtle bg-bg-secondary px-4 py-3 text-xs leading-relaxed text-text-secondary">
-                    <span className="font-medium text-text-primary">Queue entry unavailable:</span>{' '}
-                    Direct queue join and cancel controls are not yet exposed by the backend API, so
-                    no matching request can be started from this page yet.
-                  </div>
-
                   <div className="flex flex-wrap justify-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      disabled={activeMutation !== null}
+                      onClick={() => void handleJoinQueue()}
+                      className="rounded-lg bg-accent-violet-dark px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {activeMutation === 'join' ? 'Starting...' : 'Start matching'}
+                    </button>
                     <Link
                       href="/settings/preferences"
-                      className="rounded-lg bg-accent-violet-dark px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-95"
+                      className="rounded-lg border border-border-subtle bg-bg-primary px-4 py-2.5 text-sm font-medium text-text-primary hover:bg-bg-secondary"
                     >
                       Manage preferences
                     </Link>
@@ -548,9 +648,51 @@ export function MatchingWorkspace() {
                       Queue window remaining: {countdown}
                     </p>
                   ) : null}
-                  <p className="max-w-md rounded-xl border border-border-subtle bg-bg-secondary px-4 py-2.5 text-xs text-text-secondary">
-                    Queue cancellation controls are not yet exposed by the backend API.
-                  </p>
+
+                  {confirmCancelOpen ? (
+                    <div
+                      role="alertdialog"
+                      aria-labelledby="cancel-queue-title"
+                      aria-describedby="cancel-queue-desc"
+                      className="flex w-full max-w-md flex-col gap-3 rounded-xl border border-[#F2C8DC] bg-[#FDF4F8] p-4 text-left sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div>
+                        <p id="cancel-queue-title" className="text-sm font-semibold text-[#8F3764]">
+                          Leave the matching queue?
+                        </p>
+                        <p id="cancel-queue-desc" className="mt-0.5 text-xs text-[#8F3764]/90">
+                          You will stop searching until you start matching again.
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        <button
+                          type="button"
+                          disabled={activeMutation !== null}
+                          onClick={() => setConfirmCancelOpen(false)}
+                          className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-xs font-medium text-text-primary hover:bg-bg-secondary"
+                        >
+                          Keep waiting
+                        </button>
+                        <button
+                          type="button"
+                          disabled={activeMutation !== null}
+                          onClick={() => void handleCancelQueue()}
+                          className="rounded-lg bg-[#A13B6C] px-3 py-2 text-xs font-medium text-white hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {activeMutation === 'cancel' ? 'Cancelling...' : 'Confirm cancel'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={activeMutation !== null}
+                      onClick={() => setConfirmCancelOpen(true)}
+                      className="rounded-lg border border-border-subtle bg-bg-primary px-5 py-2.5 text-sm font-medium text-text-primary transition-colors hover:bg-bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      Cancel matching
+                    </button>
+                  )}
                 </div>
               ) : null}
 

@@ -1,7 +1,11 @@
 import {
+  CancelMatchingQueueResponseSchema,
+  JoinMatchingQueueResponseSchema,
   MatchingHistoryResponseSchema,
   MatchingPeerCardSchema,
   MatchingStatusResponseSchema,
+  type CancelMatchingQueueResponse,
+  type JoinMatchingQueueResponse,
   type MatchingHistoryResponse,
   type MatchingPeerCard,
   type MatchingStatusResponse,
@@ -46,6 +50,28 @@ export function parseMatchingStatus(raw: unknown): MatchingStatusResponse {
   const parsed = MatchingStatusResponseSchema.safeParse(raw);
   if (!parsed.success) {
     throw new Error('Received an unexpected matching status format.');
+  }
+  return parsed.data;
+}
+
+/**
+ * Validates POST /matching/queue payloads against the shared response contract.
+ */
+export function parseJoinQueueResponse(raw: unknown): JoinMatchingQueueResponse {
+  const parsed = JoinMatchingQueueResponseSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error('Received an unexpected queue response format.');
+  }
+  return parsed.data;
+}
+
+/**
+ * Validates DELETE /matching/queue payloads against the shared response contract.
+ */
+export function parseCancelQueueResponse(raw: unknown): CancelMatchingQueueResponse {
+  const parsed = CancelMatchingQueueResponseSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error('Received an unexpected cancellation response format.');
   }
   return parsed.data;
 }
@@ -132,6 +158,17 @@ export function isLatestRequestSequence(responseSeq: number, currentSeq: number)
   return responseSeq === currentSeq;
 }
 
+const ELIGIBILITY_ERROR_MESSAGES: Record<string, string> = {
+  RANDOM_MATCHING_DISABLED:
+    'Random matching is turned off. Enable it in Preferences before starting.',
+  EMAIL_UNVERIFIED: 'Please verify your email address before joining random matching.',
+  ONBOARDING_INCOMPLETE: 'Please complete your profile onboarding before joining random matching.',
+  REQUIRED_CONSENT_MISSING: 'Please review and accept the required privacy and age consents first.',
+  UNDERAGE: 'Random matching is available only to verified 18+ members.',
+  ACCOUNT_INACTIVE: 'Your account is not currently eligible for random matching.',
+  ACTIVE_MATCH_SLOT_EXISTS: 'You already have an active matching session.',
+};
+
 /**
  * Maps HTTP/API errors into safe, actionable user messages without leaking server internals.
  */
@@ -140,8 +177,17 @@ export function describeApiError(error: unknown): string {
     switch (error.statusCode) {
       case 401:
         return 'Your session has expired. Please sign in again to continue.';
-      case 403:
+      case 403: {
+        const prefix = 'User is not eligible for matching: ';
+        if (error.message.startsWith(prefix)) {
+          const code = error.message.slice(prefix.length).trim();
+          return (
+            ELIGIBILITY_ERROR_MESSAGES[code] ??
+            'Your account is not currently eligible for random matching.'
+          );
+        }
         return 'Security verification failed. Please refresh the page and try again.';
+      }
       case 404:
         return 'This matching session is no longer available.';
       case 409:

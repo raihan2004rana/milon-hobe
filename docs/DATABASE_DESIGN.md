@@ -114,3 +114,19 @@ Migration `20270101095622_phase_08_verification_and_meetings` added strictly add
   - Added `provider_verified_at` (`TIMESTAMP(3)`), `provider_attestation_hash` (`VARCHAR(64)`), and `revoked_at` (`TIMESTAMP(3)`) plus index `verification_requests_user_id_verification_type_created_at_idx`.
   - Added `CHECK` constraint `verification_requests_verified_evidence_check`: requires `provider_id` (non-empty, `<> 'none'`), `provider_ref`, `provider_verified_at`, 64-char hex `provider_attestation_hash`, `verified_at`, and `revoked_at IS NULL` for any `VERIFIED` row.
   - Upgraded `enforce_verification_request_lifecycle()` trigger to also block transitions into `VERIFIED` without full unrevoked attestation and make `user_id`, `verification_type`, `provider_id`, `provider_ref`, `provider_verified_at`, and `provider_attestation_hash` immutable once `provider_verified_at` is recorded.
+
+## 10. Phase 09 Additions (Advanced Communication — Applied & Verified)
+
+Migration `20270102023201_phase_09_advanced_communication` applied cleanly to both `milon_hobe_dev` and `milon_hobe_test`:
+
+- Extended `SafetyEvidenceType` with `CONVERSATION_REF` and `MESSAGE_REF`.
+- Added enums `ConversationStatus` (`ACTIVE`, `ENDED`, `SAFETY_ENDED`), `MessageType` (`TEXT`, `SYSTEM`), and `NotificationType` (`NEW_MESSAGE`, `MESSAGE_REACTION`, `CONNECTION_ACTIVE`).
+- Added `show_presence_status` (`Boolean`, default `true`) on `user_profiles`.
+- Added 5 tables: `conversations` (unique `exclusive_connection_id`, canonical pair `participant_a_id < participant_b_id`), `conversation_participants` (per-user read/delivered cursors, `muted_at`, `archived_at`), `messages` (unique `(conversation_id, sender_id, client_message_id)`, soft-delete via `deleted_at`), `message_reactions` (unique `(message_id, user_id, reaction)`), and `notifications` (unique `(user_id, notification_type, message_id)`, zero message bodies stored).
+- Custom PostgreSQL hardening applied & verified:
+  - `conversations_canonical_pair_check` (`participant_a_id < participant_b_id`)
+  - `conversations_ended_timestamp_check` (`status = 'ACTIVE' OR ended_at IS NOT NULL`)
+  - `messages_content_non_empty_check` (`length(btrim(content)) > 0 AND char_length(content) <= 2000`)
+  - `message_reactions_allowlist_check` (restricted to `👍`, `❤️`, `😂`, `😮`, `😢`, `🙏`)
+  - Partial unique indexes `messages_non_null_client_id_idx` and `notifications_non_null_message_dedup_idx` (explicitly handling PostgreSQL `NULL` semantics)
+  - `conversations_lifecycle_trg` blocking reactivation of `ENDED` / `SAFETY_ENDED` conversations.

@@ -47,6 +47,16 @@ const EnvSchema = z.object({
   LIVENESS_VERIFICATION_ENABLED: BooleanStringSchema.default(false),
   LOCATION_SHARING_ENABLED: BooleanStringSchema.default(false),
   EMERGENCY_NOTIFICATIONS_ENABLED: BooleanStringSchema.default(false),
+  CHAT_ENABLED: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => (value === undefined ? true : value === 'true')),
+  CHAT_MAX_MESSAGE_LENGTH: z.coerce.number().int().min(100).max(4000).default(2000),
+  CHAT_EDIT_WINDOW_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
+  CHAT_MAX_CONNECTIONS_PER_USER: z.coerce.number().int().min(1).max(20).default(5),
+  CHAT_PRESENCE_TTL_SECONDS: z.coerce.number().int().min(15).max(300).default(60),
+  CHAT_TYPING_TTL_SECONDS: z.coerce.number().int().min(2).max(15).default(5),
+  CHAT_ALLOWED_ORIGINS: z.string().trim().optional(),
   VERIFICATION_WEBHOOK_SECRET: z.string().min(16).optional(),
   VERIFICATION_TIMEOUT_MS: z.coerce.number().int().min(500).max(15_000).default(5_000),
   AI_PROVIDER: z

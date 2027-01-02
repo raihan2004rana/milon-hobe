@@ -216,11 +216,24 @@ export function ConnectionDetailWorkspace({ connectionId }: ConnectionDetailWork
               </div>
             ) : null}
 
-            <p className="rounded-xl border border-[#E7E1F8] bg-[#F5F2FD] px-4 py-3 text-xs leading-relaxed text-[#4D36A1]">
-              Real-time chat is planned for a future phase and is not enabled yet. In-app connection
-              status is the current source of truth (no external push or email notifications are
-              sent).
-            </p>
+            {connection.status === 'ACTIVE' ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E1F8] bg-[#F5F2FD] px-4 py-3 text-xs text-[#4D36A1]">
+                <span>
+                  Private one-to-one messaging is available for this active Exclusive Connection.
+                  (Messages are not end-to-end encrypted.)
+                </span>
+                <Link
+                  href={`/messages?connection=${encodeURIComponent(connection.id)}`}
+                  className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-lg bg-accent-violet-dark px-4 text-xs font-medium text-white hover:opacity-95"
+                >
+                  Open Messages
+                </Link>
+              </div>
+            ) : (
+              <p className="rounded-xl border border-[#E7E1F8] bg-[#F5F2FD] px-4 py-3 text-xs leading-relaxed text-[#4D36A1]">
+                Private messaging is only available while an Exclusive Connection is active.
+              </p>
+            )}
 
             {connection.status === 'PENDING' && connection.role === 'RECIPIENT' ? (
               <div className="flex flex-wrap gap-3">

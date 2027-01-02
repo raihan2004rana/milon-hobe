@@ -45,6 +45,7 @@ export default function PrivacySettingsPage() {
   const [showCountry, setShowCountry] = useState(true);
   const [showBio, setShowBio] = useState(true);
   const [showInterests, setShowInterests] = useState(true);
+  const [showPresenceStatus, setShowPresenceStatus] = useState(true);
   const [onboardingCompleted, setOnboardingCompleted] = useState(false);
 
   const [genderIdentity, setGenderIdentity] = useState('');
@@ -63,12 +64,14 @@ export default function PrivacySettingsPage() {
       apiRequest<ProfileVisibilityData>('/users/me/profile'),
       apiRequest<PrivateAttrsData>('/users/me/private-attributes'),
       apiRequest<ConsentRow[]>('/users/me/consents'),
+      apiRequest<{ showPresenceStatus: boolean }>('/users/me/presence-privacy'),
     ])
-      .then(([profile, attrs, consents]) => {
+      .then(([profile, attrs, consents, presence]) => {
         setVisibility(profile.profileVisibility);
         setShowCountry(profile.showCountry);
         setShowBio(profile.showBio);
         setShowInterests(profile.showInterests);
+        setShowPresenceStatus(presence.showPresenceStatus);
         setOnboardingCompleted(Boolean(profile.onboardingCompletedAt));
         setGenderIdentity(attrs.genderIdentity ?? '');
         setSexualOrientation(attrs.sexualOrientation ?? '');
@@ -119,6 +122,10 @@ export default function PrivacySettingsPage() {
           showBio,
           showInterests,
         }),
+      });
+      await apiRequest('/users/me/presence-privacy', {
+        method: 'PATCH',
+        body: JSON.stringify({ showPresenceStatus }),
       });
       setStatus('Privacy controls and consent preferences saved.');
     } catch (err) {
@@ -257,6 +264,20 @@ export default function PrivacySettingsPage() {
               Allow sexual orientation for future matching
             </label>
           </div>
+          <label
+            htmlFor="privacy-show-presence"
+            className="flex min-h-[44px] items-center gap-2 border-t border-border-subtle pt-3 text-text-primary"
+          >
+            <input
+              id="privacy-show-presence"
+              name="showPresenceStatus"
+              type="checkbox"
+              checked={showPresenceStatus}
+              onChange={(e) => setShowPresenceStatus(e.target.checked)}
+              className="h-4 w-4 accent-[#8064D8]"
+            />
+            <span>Show online / last-active status to active Exclusive Connections</span>
+          </label>
         </fieldset>
 
         {error ? (

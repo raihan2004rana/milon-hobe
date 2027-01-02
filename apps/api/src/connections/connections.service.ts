@@ -455,6 +455,16 @@ export class ConnectionsService {
         },
         data: { revokedAt: now },
       });
+      await tx.conversation.updateMany({
+        where: {
+          exclusiveConnectionId: row.id,
+          status: 'ACTIVE',
+        },
+        data: {
+          status: 'ENDED',
+          endedAt: now,
+        },
+      });
 
       await this.audit.record(
         {

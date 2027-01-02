@@ -194,6 +194,25 @@ enum SafetyEvidenceType {
   PROFILE_REF
   MATCHING_SESSION_REF
   EXCLUSIVE_CONNECTION_REF
+  CONVERSATION_REF
+  MESSAGE_REF
+}
+
+enum ConversationStatus {
+  ACTIVE
+  ENDED
+  SAFETY_ENDED
+}
+
+enum MessageType {
+  TEXT
+  SYSTEM
+}
+
+enum NotificationType {
+  NEW_MESSAGE
+  MESSAGE_REACTION
+  CONNECTION_ACTIVE
 }
 
 enum ModerationActionType {
@@ -336,6 +355,12 @@ model User {
   locationSharesTarget  MeetingLocationShare[]     @relation("LocationShareRecipient")
   emergencyContacts     EmergencyContact[]
   safetyCheckInEvents   SafetyCheckInEvent[]
+  conversationsA        Conversation[]             @relation("ConversationParticipantA")
+  conversationsB        Conversation[]             @relation("ConversationParticipantB")
+  conversationMembers   ConversationParticipant[]
+  messagesSent          Message[]                  @relation("MessageSender")
+  messageReactions      MessageReaction[]
+  notifications         Notification[]
 
   @@index([accountStatus])
   @@map("users")
@@ -353,6 +378,7 @@ model UserProfile {
   showCountry           Boolean           @default(true) @map("show_country")
   showBio               Boolean           @default(true) @map("show_bio")
   showInterests         Boolean           @default(true) @map("show_interests")
+  showPresenceStatus    Boolean           @default(true) @map("show_presence_status")
   onboardingStep        Int               @default(0) @map("onboarding_step")
   onboardingCompletedAt DateTime?         @map("onboarding_completed_at")
   isDiscoverable        Boolean           @default(false) @map("is_discoverable")
@@ -822,6 +848,7 @@ model ExclusiveConnection {
   recipient       User             @relation("ExclusiveConnectionRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
   endedBy         User?            @relation("ExclusiveConnectionEndedBy", fields: [endedByUserId], references: [id], onDelete: SetNull)
   meetingRequests MeetingRequest[]
+  conversation    Conversation?
 
   @@index([userAId, status, updatedAt])
   @@index([userBId, status, updatedAt])
@@ -1072,4 +1099,115 @@ model SafetyCheckInEvent {
 
   @@index([meetingId, userId, recordedAt])
   @@map("safety_check_in_events")
+}
+
+// ============================================================================
+// Phase 09 — Advanced Communication (Conversations, Messages, Reactions,
+// Read/Delivery Cursors & In-App Notifications)
+// Messages are server-readable (NOT end-to-end encrypted).
+// Canonical participant ordering (participant_a_id < participant_b_id) and
+// terminal lifecycle immutability are enforced via PostgreSQL migration SQL.
+// ============================================================================
+
+model Conversation {
+  id                    String             @id @default(uuid()) @db.Uuid
+  exclusiveConnectionId String             @unique @map("exclusive_connection_id") @db.Uuid
+  participantAId        String             @map("participant_a_id") @db.Uuid
+  participantBId        String             @map("participant_b_id") @db.Uuid
+  status                ConversationStatus @default(ACTIVE)
+  lastMessageAt         DateTime?          @map("last_message_at")
+  endedAt               DateTime?          @map("ended_at")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+
+  exclusiveConnection ExclusiveConnection       @relation(fields: [exclusiveConnectionId], references: [id], onDelete: Cascade)
+  participantA        User                      @relation("ConversationParticipantA", fields: [participantAId], references: [id], onDelete: Cascade)
+  participantB        User                      @relation("ConversationParticipantB", fields: [participantBId], references: [id], onDelete: Cascade)
+  participants        ConversationParticipant[]
+  messages            Message[]
+  notifications       Notification[]
+
+  @@index([participantAId, status, lastMessageAt])
+  @@index([participantBId, status, lastMessageAt])
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  id                     String    @id @default(uuid()) @db.Uuid
+  conversationId         String    @map("conversation_id") @db.Uuid
+  userId                 String    @map("user_id") @db.Uuid
+  lastReadMessageId      String?   @map("last_read_message_id") @db.Uuid
+  lastReadAt             DateTime? @map("last_read_at")
+  lastDeliveredMessageId String?   @map("last_delivered_message_id") @db.Uuid
+  mutedAt                DateTime? @map("muted_at")
+  archivedAt             DateTime? @map("archived_at")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  conversation         Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadMessage      Message?     @relation("ParticipantLastRead", fields: [lastReadMessageId], references: [id], onDelete: SetNull)
+  lastDeliveredMessage Message?     @relation("ParticipantLastDelivered", fields: [lastDeliveredMessageId], references: [id], onDelete: SetNull)
+
+  @@unique([conversationId, userId])
+  @@index([userId, archivedAt])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id              String      @id @default(uuid()) @db.Uuid
+  conversationId  String      @map("conversation_id") @db.Uuid
+  senderId        String?     @map("sender_id") @db.Uuid
+  clientMessageId String?     @map("client_message_id") @db.VarChar(64)
+  messageType     MessageType @default(TEXT) @map("message_type")
+  content         String      @db.VarChar(2000)
+  editedAt        DateTime?   @map("edited_at")
+  deletedAt       DateTime?   @map("deleted_at")
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  conversation     Conversation              @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender           User?                     @relation("MessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+  reactions        MessageReaction[]
+  readByCursors    ConversationParticipant[] @relation("ParticipantLastRead")
+  deliveredCursors ConversationParticipant[] @relation("ParticipantLastDelivered")
+  notifications    Notification[]
+
+  @@unique([conversationId, senderId, clientMessageId])
+  @@index([conversationId, createdAt, id])
+  @@index([senderId])
+  @@map("messages")
+}
+
+model MessageReaction {
+  id        String   @id @default(uuid()) @db.Uuid
+  messageId String   @map("message_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  reaction  String   @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, reaction])
+  @@index([messageId])
+  @@map("message_reactions")
+}
+
+model Notification {
+  id               String           @id @default(uuid()) @db.Uuid
+  userId           String           @map("user_id") @db.Uuid
+  notificationType NotificationType @map("notification_type")
+  conversationId   String?          @map("conversation_id") @db.Uuid
+  messageId        String?          @map("message_id") @db.Uuid
+  title            String           @db.VarChar(120)
+  readAt           DateTime?        @map("read_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      Message?      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, notificationType, messageId])
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
 }

@@ -440,7 +440,12 @@ export class SafetyService {
   private async verifyEvidenceReference(
     reporterUserId: string,
     targetUserId: string,
-    resourceType: 'PROFILE_REF' | 'MATCHING_SESSION_REF' | 'EXCLUSIVE_CONNECTION_REF',
+    resourceType:
+      | 'PROFILE_REF'
+      | 'MATCHING_SESSION_REF'
+      | 'EXCLUSIVE_CONNECTION_REF'
+      | 'CONVERSATION_REF'
+      | 'MESSAGE_REF',
     resourceId: string,
   ): Promise<void> {
     if (resourceType === 'PROFILE_REF') {
@@ -463,6 +468,41 @@ export class SafetyService {
           (session.userAId === targetUserId && session.userBId === reporterUserId));
       if (!matchesPair) {
         throw new NotFoundException('Referenced matching session not found');
+      }
+      return;
+    }
+
+    if (resourceType === 'CONVERSATION_REF') {
+      const conversation = await this.prisma.conversation.findUnique({
+        where: { id: resourceId },
+        select: { participantAId: true, participantBId: true },
+      });
+      const matchesPair =
+        conversation &&
+        ((conversation.participantAId === reporterUserId &&
+          conversation.participantBId === targetUserId) ||
+          (conversation.participantAId === targetUserId &&
+            conversation.participantBId === reporterUserId));
+      if (!matchesPair) {
+        throw new NotFoundException('Referenced conversation not found');
+      }
+      return;
+    }
+
+    if (resourceType === 'MESSAGE_REF') {
+      const message = await this.prisma.message.findUnique({
+        where: { id: resourceId },
+        select: {
+          conversation: { select: { participantAId: true, participantBId: true } },
+        },
+      });
+      const conv = message?.conversation;
+      const matchesPair =
+        conv &&
+        ((conv.participantAId === reporterUserId && conv.participantBId === targetUserId) ||
+          (conv.participantAId === targetUserId && conv.participantBId === reporterUserId));
+      if (!matchesPair) {
+        throw new NotFoundException('Referenced message not found');
       }
       return;
     }

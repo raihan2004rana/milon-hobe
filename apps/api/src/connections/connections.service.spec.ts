@@ -93,6 +93,9 @@ function createHarness() {
     meetingLocationShare: {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
+    conversation: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
   };
   const prisma = {
     ...tx,

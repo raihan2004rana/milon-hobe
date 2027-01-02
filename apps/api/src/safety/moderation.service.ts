@@ -474,6 +474,16 @@ export class ModerationService {
           },
           data: { revokedAt: now },
         });
+        await tx.conversation.updateMany({
+          where: {
+            OR: [{ participantAId: report.targetUserId }, { participantBId: report.targetUserId }],
+            status: 'ACTIVE',
+          },
+          data: {
+            status: 'SAFETY_ENDED',
+            endedAt: now,
+          },
+        });
       }
 
       const nextReportStatus: SafetyReportStatus =

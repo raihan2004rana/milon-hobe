@@ -103,6 +103,18 @@ export class BlocksService {
           data: { revokedAt: now },
         });
 
+        await tx.conversation.updateMany({
+          where: {
+            participantAId: minId,
+            participantBId: maxId,
+            status: 'ACTIVE',
+          },
+          data: {
+            status: 'SAFETY_ENDED',
+            endedAt: now,
+          },
+        });
+
         return block;
       });
 
@@ -154,6 +166,17 @@ export class BlocksService {
             revokedAt: null,
           },
           data: { revokedAt: now },
+        });
+        await this.prisma.conversation.updateMany({
+          where: {
+            participantAId: minId,
+            participantBId: maxId,
+            status: 'ACTIVE',
+          },
+          data: {
+            status: 'SAFETY_ENDED',
+            endedAt: now,
+          },
         });
         const existing = await this.prisma.userBlock.findUnique({
           where: {

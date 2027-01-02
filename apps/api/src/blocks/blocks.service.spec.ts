@@ -32,6 +32,9 @@ function makeMocks() {
     meetingLocationShare: {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
+    conversation: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
   };
   prisma.$transaction.mockImplementation((fn: (tx: typeof prisma) => unknown) => fn(prisma));
   const audit = {

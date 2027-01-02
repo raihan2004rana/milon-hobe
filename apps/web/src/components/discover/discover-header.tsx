@@ -203,6 +203,14 @@ export function DiscoverHeader({
                     </Link>
                     <Link
                       role="menuitem"
+                      href="/messages"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"
+                    >
+                      Messages
+                    </Link>
+                    <Link
+                      role="menuitem"
                       href="/verification"
                       onClick={() => setMenuOpen(false)}
                       className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm text-text-primary hover:bg-bg-secondary"

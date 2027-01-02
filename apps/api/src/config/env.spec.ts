@@ -21,6 +21,10 @@ describe('validateEnv', () => {
     expect(env.LIVENESS_VERIFICATION_ENABLED).toBe(false);
     expect(env.LOCATION_SHARING_ENABLED).toBe(false);
     expect(env.EMERGENCY_NOTIFICATIONS_ENABLED).toBe(false);
+    expect(env.CHAT_ENABLED).toBe(true);
+    expect(env.CHAT_MAX_MESSAGE_LENGTH).toBe(2000);
+    expect(env.CHAT_EDIT_WINDOW_SECONDS).toBe(900);
+    expect(env.CHAT_MAX_CONNECTIONS_PER_USER).toBe(5);
     expect(env.VERIFICATION_TIMEOUT_MS).toBe(5000);
     expect(env.AI_PROVIDER).toBe('none');
     expect(env.AI_TIMEOUT_MS).toBe(5000);

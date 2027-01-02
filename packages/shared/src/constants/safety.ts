@@ -33,6 +33,8 @@ export const SAFETY_EVIDENCE_TYPES = [
   'PROFILE_REF',
   'MATCHING_SESSION_REF',
   'EXCLUSIVE_CONNECTION_REF',
+  'CONVERSATION_REF',
+  'MESSAGE_REF',
 ] as const;
 export type SafetyEvidenceType = (typeof SAFETY_EVIDENCE_TYPES)[number];
 

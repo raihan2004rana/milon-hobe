@@ -12,6 +12,7 @@ const ALLOWED_REDIRECT_PREFIXES = [
   '/moderation',
   '/verification',
   '/meetings',
+  '/messages',
   '/onboarding',
   '/settings',
   '/u/',
@@ -92,7 +93,9 @@ export function resolvePostLoginDestination(
             ? 'Go to Verification'
             : safeNext.startsWith('/meetings')
               ? 'Go to Meetings'
-              : 'Continue';
+              : safeNext.startsWith('/messages')
+                ? 'Go to Messages'
+                : 'Continue';
     return {
       href: safeNext,
       label,

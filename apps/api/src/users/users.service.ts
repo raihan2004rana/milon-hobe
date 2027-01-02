@@ -332,6 +332,16 @@ export class UsersService {
       await tx.emergencyContact.deleteMany({
         where: { userId },
       });
+      await tx.conversation.updateMany({
+        where: {
+          OR: [{ participantAId: userId }, { participantBId: userId }],
+          status: 'ACTIVE',
+        },
+        data: {
+          status: 'SAFETY_ENDED',
+          endedAt: now,
+        },
+      });
       await this.audit.record(
         {
           actorUserId: userId,

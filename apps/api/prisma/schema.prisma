@@ -540,12 +540,17 @@ model AuthToken {
 }
 
 // Append-only non-PII security/audit trail.
+// Direct UPDATE and DELETE are blocked by PostgreSQL trigger audit_logs_immutable_trg,
+// except for ON DELETE SET NULL anonymization of actor_user_id on user erasure.
 model AuditLog {
   id          String   @id @default(uuid()) @db.Uuid
   actorUserId String?  @map("actor_user_id") @db.Uuid
   action      String   @db.VarChar(80)
   targetType  String   @map("target_type") @db.VarChar(60)
   targetId    String?  @map("target_id") @db.VarChar(64)
+  outcome     String?  @db.VarChar(32)
+  reason      String?  @db.VarChar(120)
+  requestId   String?  @map("request_id") @db.VarChar(64)
   metadata    Json?
   ipHash      String?  @map("ip_hash") @db.Char(64)
   createdAt   DateTime @default(now()) @map("created_at")
@@ -554,6 +559,8 @@ model AuditLog {
 
   @@index([actorUserId, createdAt])
   @@index([action, createdAt])
+  @@index([targetType, targetId, createdAt])
+  @@index([createdAt])
   @@map("audit_logs")
 }
 

@@ -509,8 +509,11 @@ export class ModerationService {
           action: 'MODERATION_ACTION_APPLIED',
           targetType: 'ModerationAction',
           targetId: action.id,
+          outcome: input.actionType,
+          reason: input.reasonCategory,
           metadata: { outcome: input.actionType, reason: input.reasonCategory },
           ipAddress,
+          critical: true,
         },
         tx,
       );
@@ -649,8 +652,10 @@ export class ModerationService {
           action: 'MODERATION_APPEAL_REVIEWED',
           targetType: 'ModerationAppeal',
           targetId: appeal.id,
+          outcome: input.decision,
           metadata: { outcome: input.decision },
           ipAddress,
+          critical: true,
         },
         tx,
       );

@@ -130,3 +130,11 @@ Migration `20270102023201_phase_09_advanced_communication` applied cleanly to bo
   - `message_reactions_allowlist_check` (restricted to `👍`, `❤️`, `😂`, `😮`, `😢`, `🙏`)
   - Partial unique indexes `messages_non_null_client_id_idx` and `notifications_non_null_message_dedup_idx` (explicitly handling PostgreSQL `NULL` semantics)
   - `conversations_lifecycle_trg` blocking reactivation of `ENDED` / `SAFETY_ENDED` conversations.
+
+## Phase 10 — Audit Log Immutability & Indexing
+
+Migration `20270102030610_phase_10_audit_immutability_and_ops` applied cleanly to both `milon_hobe_dev` and `milon_hobe_test` (`13` total migrations):
+
+- Added optional additive columns to `audit_logs`: `outcome` (`VARCHAR(32)`), `reason` (`VARCHAR(120)`), `request_id` (`VARCHAR(64)`).
+- Added indexes: `audit_logs_target_type_target_id_created_at_idx`, `audit_logs_created_at_idx`.
+- Applied trigger `audit_logs_immutable_trg` (`prevent_audit_log_mutation()`): blocks all `DELETE` operations and all `UPDATE` operations except exact FK anonymization (`actor_user_id -> NULL` with all other columns unchanged).

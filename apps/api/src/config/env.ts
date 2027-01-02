@@ -75,6 +75,7 @@ const EnvSchema = z.object({
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   SESSION_IDLE_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   COOKIE_SECURE: BooleanStringSchema.optional(),
+  TRUST_PROXY: BooleanStringSchema.optional(),
   IP_HASH_SALT: z.string().min(16).default('dev_only_non_secret_ip_salt_change_me'),
 });
 
@@ -96,10 +97,47 @@ export function validateEnv(config: Record<string, unknown>): AppEnv {
     if (!parsed.data.REDIS_URL) {
       throw new Error('Invalid environment configuration: REDIS_URL is required in production');
     }
-    if (parsed.data.IP_HASH_SALT === 'dev_only_non_secret_ip_salt_change_me') {
+    if (
+      parsed.data.IP_HASH_SALT === 'dev_only_non_secret_ip_salt_change_me' ||
+      parsed.data.IP_HASH_SALT.length < 32
+    ) {
       throw new Error(
-        'Invalid environment configuration: IP_HASH_SALT must be explicitly set in production',
+        'Invalid environment configuration: IP_HASH_SALT must be explicitly set (min 32 chars) in production',
       );
+    }
+    if (!parsed.data.WEB_ORIGIN.startsWith('https://')) {
+      throw new Error(
+        'Invalid environment configuration: WEB_ORIGIN must use https:// in production',
+      );
+    }
+    if (!parsed.data.APP_WEB_BASE_URL.startsWith('https://')) {
+      throw new Error(
+        'Invalid environment configuration: APP_WEB_BASE_URL must use https:// in production',
+      );
+    }
+    if (parsed.data.COOKIE_SECURE === false) {
+      throw new Error(
+        'Invalid environment configuration: COOKIE_SECURE cannot be false in production',
+      );
+    }
+    const anyVerificationEnabled =
+      parsed.data.IDENTITY_VERIFICATION_ENABLED ||
+      parsed.data.AGE_VERIFICATION_ENABLED ||
+      parsed.data.LIVENESS_VERIFICATION_ENABLED;
+    if (anyVerificationEnabled) {
+      if (parsed.data.IDENTITY_VERIFICATION_PROVIDER === 'none') {
+        throw new Error(
+          'Invalid environment configuration: IDENTITY_VERIFICATION_PROVIDER must be configured when verification is enabled in production',
+        );
+      }
+      if (
+        !parsed.data.VERIFICATION_WEBHOOK_SECRET ||
+        parsed.data.VERIFICATION_WEBHOOK_SECRET.length < 32
+      ) {
+        throw new Error(
+          'Invalid environment configuration: VERIFICATION_WEBHOOK_SECRET (min 32 chars) is required when verification is enabled in production',
+        );
+      }
     }
   }
 

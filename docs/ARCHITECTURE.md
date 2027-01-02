@@ -158,3 +158,9 @@ Implemented inside `ChatModule` (`apps/api/src/chat/`) and `NotificationsModule`
 - **In-app notifications:** Owner-only `notifications` table storing safe event titles only (no message bodies), respecting conversation mute settings, with deduplication per `(userId, notificationType, messageId)`.
 - **Encryption honesty:** Messages are **NOT end-to-end encrypted**; they are server-readable and protected by TLS in production, access controls, and strict authorization.
 - **Light-theme frontend:** `/messages` (desktop split pane + mobile list↔chat view, reconnect banner, retry via `clientMessageId`, edit/delete/react/mute/archive/report, notifications drawer) + presence visibility toggle in `/settings/privacy` + `"Open Messages"` CTA on active `/connections/[id]`.
+
+## 9. Phase 10 — Admin Console & Deployment Readiness
+
+- **AdminModule (`apps/api/src/admin/`):** Provides server-enforced endpoints under `/api/v1/admin` (`me`, `overview`, `users`, `users/:id`, `PATCH users/:id/status`, `POST/DELETE users/:id/roles`, `audit-logs`, `analytics`, `health`, `settings`). Reuses existing `/moderation/*` and `/moderation/verifications/*` APIs without duplicating moderation or verification modules.
+- **Admin Console UI (`/admin`):** Responsive light-theme dashboard (`apps/web/src/components/admin/admin-dashboard.tsx`) covering Overview, Users, Reports & Moderation, Verification, Account Restrictions, Appeals, Audit Logs, System Health, Operational Analytics, and Settings & Providers.
+- **Deployment & DR artifacts:** Multi-stage non-root Dockerfiles (`apps/api/Dockerfile`, `apps/web/Dockerfile`), `infrastructure/docker/docker-compose.prod.yml`, `.env.production.example`, PostgreSQL backup reference scripts (`infrastructure/scripts/`), and `docs/DEPLOYMENT_AND_RECOVERY.md`.

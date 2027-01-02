@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -10,7 +11,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import type { Request } from 'express';
+import type { RequestWithMeta } from '../common/middleware/request-id.middleware';
 import { z } from 'zod';
 import {
   CreateVerificationRequestSchema,
@@ -80,7 +81,7 @@ export class VerificationController {
   async createRequest(
     @CurrentUser() user: AuthPrincipal,
     @Body(new ZodValidationPipe(CreateVerificationRequestSchema)) body: CreateVerificationRequest,
-    @Req() req: Request,
+    @Req() req: RequestWithMeta,
   ): Promise<VerificationRequestDto> {
     return this.verificationService.createRequest(user.userId, body.verificationType, req.ip);
   }
@@ -101,7 +102,7 @@ export class VerificationController {
     @CurrentUser() user: AuthPrincipal,
     @Param(new ZodValidationPipe(VerificationIdParamSchema)) params: VerificationIdParam,
     @Body(new ZodValidationPipe(OptionalEmptyActionSchema)) _body: VerificationEmptyAction,
-    @Req() req: Request,
+    @Req() req: RequestWithMeta,
   ): Promise<VerificationRequestDto> {
     return this.verificationService.cancelRequest(user.userId, params.id, req.ip);
   }
@@ -115,9 +116,12 @@ export class VerificationController {
     @Body(new ZodValidationPipe(WebhookBodySchema)) body: z.infer<typeof WebhookBodySchema>,
     @Headers('x-mh-timestamp') timestampHeader: string | undefined,
     @Headers('x-mh-signature') signatureHeader: string | undefined,
-    @Req() req: Request,
+    @Req() req: RequestWithMeta,
   ): Promise<{ accepted: boolean; status: VerificationStatus }> {
-    const rawPayload = JSON.stringify(body);
+    if (!req.rawBody || req.rawBody.length === 0) {
+      throw new BadRequestException('Exact raw request body is required for webhook verification');
+    }
+    const rawPayload = req.rawBody.toString('utf8');
     return this.verificationService.handleWebhookCallback({
       providerId: params.providerId,
       timestampHeader,
@@ -143,7 +147,7 @@ export class VerificationController {
     @CurrentUser() user: AuthPrincipal,
     @Param(new ZodValidationPipe(VerificationIdParamSchema)) params: VerificationIdParam,
     @Body(new ZodValidationPipe(ReviewVerificationRequestSchema)) body: ReviewVerificationRequest,
-    @Req() req: Request,
+    @Req() req: RequestWithMeta,
   ): Promise<VerificationRequestDto> {
     return this.verificationService.reviewVerification(user.userId, params.id, body, req.ip);
   }

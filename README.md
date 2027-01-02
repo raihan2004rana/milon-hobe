@@ -3,8 +3,7 @@
 **Meet Beyond Boundaries.**  
 A global, 18+ social discovery platform designed for meaningful human connections, privacy, consent, safety, and accessibility.
 
-> **Current status:** Phase 01–09 complete (Auth/DB foundation, Profiles/Preferences, Random Matching Engine, versioned Personality Assessment & AI-assisted explanatory insight layer with `/assessment` UI, mutual Exclusive Connections across `/connections` & `/discover`, Safety/Reporting/Trust & Moderation across `/safety` & `/moderation`, Verification/Adult Safeguards/Consent-Based Meetings across `/verification` & `/meetings`, and real-time 1:1 Messaging, delivery/read receipts, typing, privacy-aware presence, reactions, edit/delete, and in-app notifications at `/messages`). Messages are **NOT end-to-end encrypted** (server-readable, protected by access control & TLS in production). External AI inference (`AI_INSIGHTS_ENABLED=false`, `AI_MODERATION_ENABLED=false`, `AI_PROVIDER=none`), identity/age verification providers (`IDENTITY_VERIFICATION_ENABLED=false`, `AGE_VERIFICATION_ENABLED=false`, `LIVENESS_VERIFICATION_ENABLED=false`, `IDENTITY_VERIFICATION_PROVIDER=none`), live location sharing (`LOCATION_SHARING_ENABLED=false`), emergency notifications (`EMERGENCY_NOTIFICATIONS_ENABLED=false`), and external push/email/SMS/voice/video remain **disabled/unconfigured by default**.
-> Media attachments, voice/video calls, end-to-end encryption, external push delivery, and admin analytics remain **planned**.
+> **Current status:** Phases 01–10 implemented locally (including Phase 10 Admin Console at `/admin`, strict least-privilege RBAC, immutable append-only `audit_logs` trigger, correlation IDs, raw-body verification webhook hardening, `/api/v1/admin/health` diagnostics, strict production env fail-closed validation, CSP/HSTS headers, multi-stage non-root Dockerfiles, production Compose topology, and backup/recovery runbooks). See [docs/DEPLOYMENT_AND_RECOVERY.md](docs/DEPLOYMENT_AND_RECOVERY.md) for external provider blockers and launch checklist. Messages are **NOT end-to-end encrypted** (server-readable, protected by access control & TLS in production). External AI inference, identity/age verification providers, live location sharing, emergency notifications, object storage, external APM, and external push/email/SMS/voice/video remain **disabled/unconfigured by default**.
 
 ## Repository Structure
 
@@ -64,4 +63,5 @@ pnpm.cmd run build
 - [API Documentation](docs/API_DOCUMENTATION.md)
 - [Database Design](docs/DATABASE_DESIGN.md)
 - [Development Guide](docs/DEVELOPMENT_GUIDE.md)
+- [Deployment & Recovery Runbook](docs/DEPLOYMENT_AND_RECOVERY.md)
 - [Changelog](docs/CHANGELOG.md)

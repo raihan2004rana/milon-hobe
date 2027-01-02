@@ -18,6 +18,7 @@ test-results/
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # Keys, certificates, and credentials
 *.pem

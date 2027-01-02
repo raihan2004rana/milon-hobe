@@ -101,7 +101,43 @@ describe('validateEnv', () => {
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://user:pass@host:5432/db',
         REDIS_URL: 'redis://127.0.0.1:6380',
+        WEB_ORIGIN: 'https://milonhobe.example',
+        APP_WEB_BASE_URL: 'https://milonhobe.example',
       }),
-    ).toThrow(/IP_HASH_SALT must be explicitly set in production/);
+    ).toThrow(/IP_HASH_SALT must be explicitly set/);
+  });
+
+  it('rejects insecure HTTP origins, disabled COOKIE_SECURE, and enabled verification without secret in production', () => {
+    const baseProd = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://user:pass@host:5432/db',
+      REDIS_URL: 'redis://127.0.0.1:6380',
+      IP_HASH_SALT: 'a_secure_production_salt_value_1234567890',
+      WEB_ORIGIN: 'https://milonhobe.example',
+      APP_WEB_BASE_URL: 'https://milonhobe.example',
+      COOKIE_SECURE: 'true',
+    };
+
+    expect(validateEnv(baseProd).NODE_ENV).toBe('production');
+
+    expect(() => validateEnv({ ...baseProd, WEB_ORIGIN: 'http://milonhobe.example' })).toThrow(
+      /WEB_ORIGIN must use https/,
+    );
+    expect(() =>
+      validateEnv({ ...baseProd, APP_WEB_BASE_URL: 'http://milonhobe.example' }),
+    ).toThrow(/APP_WEB_BASE_URL must use https/);
+    expect(() => validateEnv({ ...baseProd, COOKIE_SECURE: 'false' })).toThrow(
+      /COOKIE_SECURE cannot be false/,
+    );
+    expect(() => validateEnv({ ...baseProd, IDENTITY_VERIFICATION_ENABLED: 'true' })).toThrow(
+      /IDENTITY_VERIFICATION_PROVIDER must be configured/,
+    );
+    expect(() =>
+      validateEnv({
+        ...baseProd,
+        IDENTITY_VERIFICATION_ENABLED: 'true',
+        IDENTITY_VERIFICATION_PROVIDER: 'vendor_x',
+      }),
+    ).toThrow(/VERIFICATION_WEBHOOK_SECRET/);
   });
 });

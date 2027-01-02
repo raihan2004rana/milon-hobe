@@ -56,7 +56,6 @@ describeWithDb('Authentication & Privacy Integration (real PostgreSQL: milon_hob
     await app.init();
 
     prisma = app.get(PrismaService);
-    await prisma.auditLog.deleteMany();
     await prisma.session.deleteMany();
     await prisma.authToken.deleteMany();
     await prisma.userConsent.deleteMany();

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AdminModule } from './admin/admin.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { BlocksModule } from './blocks/blocks.module';
@@ -44,6 +45,7 @@ import { VerificationModule } from './verification/verification.module';
     DatabaseModule,
     RedisModule,
     AuditModule,
+    AdminModule,
     MailModule,
     HealthModule,
     InterestsModule,

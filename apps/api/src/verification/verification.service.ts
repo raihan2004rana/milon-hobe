@@ -651,11 +651,14 @@ export class VerificationService {
           action: 'VERIFICATION_REVIEWED',
           targetType: 'VerificationRequest',
           targetId: next.id,
+          outcome: input.decision,
+          ...(input.rejectionReasonCategory ? { reason: input.rejectionReasonCategory } : {}),
           metadata: {
             outcome: input.decision,
             ...(input.rejectionReasonCategory ? { reason: input.rejectionReasonCategory } : {}),
           },
           ipAddress,
+          critical: true,
         },
         tx,
       );

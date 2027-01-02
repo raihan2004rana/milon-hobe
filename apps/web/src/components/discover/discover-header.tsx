@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { BRAND, type AuthSummaryResponse } from '@milon-hobe/shared';
+import { BRAND, isStaffRole, type AuthSummaryResponse } from '@milon-hobe/shared';
 import { buildDiscoverNavItems, getPeerInitials } from './matching-utils';
 
 interface DiscoverHeaderProps {
@@ -233,6 +233,16 @@ export function DiscoverHeader({
                     >
                       Safety Center
                     </Link>
+                    {isStaffRole(user.roles) ? (
+                      <Link
+                        role="menuitem"
+                        href="/admin"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm font-medium text-[#5B41B4] hover:bg-[#F5F2FD]"
+                      >
+                        Admin Console
+                      </Link>
+                    ) : null}
                   </div>
                   <div className="border-t border-border-subtle pt-1">
                     <button

@@ -1,0 +1,145 @@
+name: milon-hobe-prod
+
+# Production-oriented Docker Compose reference topology.
+# - PostgreSQL and Redis stay strictly on the private internal network (NO published host ports).
+# - Place a TLS-terminating reverse proxy (Nginx, Caddy, Cloudflare Tunnel, or cloud ALB) in front
+#   of `web` (3000) and `api` (4000), enforcing HTTPS and strict request timeouts.
+# - All secrets MUST be supplied via runtime secret manager / protected .env.production (never committed).
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    volumes:
+      - redis_prod_data:/data
+    networks:
+      - internal
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "${REDIS_PASSWORD}" ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  migrate:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    restart: 'no'
+    environment:
+      DATABASE_URL: ${MIGRATION_DATABASE_URL:?MIGRATION_DATABASE_URL is required}
+    command: ['npx', 'prisma', 'migrate', 'deploy']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TRUST_PROXY: 'true'
+      COOKIE_SECURE: 'true'
+      WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN (https://) is required}
+      APP_WEB_BASE_URL: ${APP_WEB_BASE_URL:?APP_WEB_BASE_URL (https://) is required}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      REDIS_URL: ${REDIS_URL:?REDIS_URL is required}
+      IP_HASH_SALT: ${IP_HASH_SALT:?IP_HASH_SALT (min 32 chars) is required}
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-mh_session}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+      SESSION_IDLE_DAYS: ${SESSION_IDLE_DAYS:-7}
+      CHAT_ENABLED: ${CHAT_ENABLED:-true}
+      CHAT_MAX_MESSAGE_LENGTH: ${CHAT_MAX_MESSAGE_LENGTH:-2000}
+      CHAT_EDIT_WINDOW_SECONDS: ${CHAT_EDIT_WINDOW_SECONDS:-900}
+      CHAT_MAX_CONNECTIONS_PER_USER: ${CHAT_MAX_CONNECTIONS_PER_USER:-5}
+      CHAT_ALLOWED_ORIGINS: ${CHAT_ALLOWED_ORIGINS:-}
+      MATCH_COOLDOWN_SECONDS: ${MATCH_COOLDOWN_SECONDS:-3600}
+      MATCH_WORKER_ENABLED: ${MATCH_WORKER_ENABLED:-true}
+      AI_INSIGHTS_ENABLED: ${AI_INSIGHTS_ENABLED:-false}
+      AI_MODERATION_ENABLED: ${AI_MODERATION_ENABLED:-false}
+      IDENTITY_VERIFICATION_ENABLED: ${IDENTITY_VERIFICATION_ENABLED:-false}
+      IDENTITY_VERIFICATION_PROVIDER: ${IDENTITY_VERIFICATION_PROVIDER:-none}
+      AGE_VERIFICATION_ENABLED: ${AGE_VERIFICATION_ENABLED:-false}
+      LIVENESS_VERIFICATION_ENABLED: ${LIVENESS_VERIFICATION_ENABLED:-false}
+      LOCATION_SHARING_ENABLED: ${LOCATION_SHARING_ENABLED:-false}
+      EMERGENCY_NOTIFICATIONS_ENABLED: ${EMERGENCY_NOTIFICATIONS_ENABLED:-false}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:4000:4000'
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  web:
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:3000:3000'
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  postgres_prod_data:
+  redis_prod_data:

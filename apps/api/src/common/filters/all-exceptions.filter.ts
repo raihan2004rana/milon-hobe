@@ -6,8 +6,9 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import { ApiError } from '@milon-hobe/shared';
+import type { RequestWithMeta } from '../middleware/request-id.middleware';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -16,7 +17,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<Request>();
+    const request = ctx.getRequest<RequestWithMeta>();
 
     const isHttpException = exception instanceof HttpException;
     const statusCode = isHttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
@@ -41,17 +42,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     } else {
       this.logger.error(
-        `Unhandled exception on ${request.method} ${request.url}`,
+        `Unhandled exception [${request.requestId ?? 'no-req-id'}] on ${request.method} ${request.url}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
     }
 
-    const payload: ApiError = {
+    const payload: ApiError & { requestId?: string } = {
       statusCode,
       error,
       message,
       timestamp: new Date().toISOString(),
       path: request.url,
+      ...(request.requestId ? { requestId: request.requestId } : {}),
     };
 
     response.status(statusCode).json(payload);
